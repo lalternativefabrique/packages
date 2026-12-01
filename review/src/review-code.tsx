@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { codeRows } from "./code";
 import type { CodeNote, CodeRow } from "./code";
 import { wordParts } from "./diff";
+import type { Part } from "./diff";
 import { blockColours, languageOf, paint, tokenize } from "./syntax";
 import type { Tok } from "./syntax";
 
@@ -196,7 +197,8 @@ function ChangeBlock({
   onComment?: (comment: CodeComment) => Promise<void>;
   syntax: Syntax | null;
 }) {
-  const parts = useMemo(() => wordParts(c.before, c.after), [c.before, c.after]);
+  const parts = useMemo(() => wordParts(c.before, c.after, "code"), [c.before, c.after]);
+  const worthMarking = useMemo(() => similarEnough(parts), [parts]);
   const [asking, setAsking] = useState(false);
   const [text, setText] = useState("");
   const [sent, setSent] = useState<string[]>([]);
@@ -205,6 +207,7 @@ function ChangeBlock({
 
   const side = (hide: "added" | "removed", mark: "removed" | "added"): ReactNode => {
     const kept = parts.filter((p) => p.kind !== hide);
+    const marked = (p: Part) => worthMarking && p.kind === mark && p.text.trim() !== "";
     const colours =
       mark === "removed"
         ? blockColours(syntax?.before ?? null, c.oldFrom, c.oldCount, c.before)
@@ -212,7 +215,7 @@ function ChangeBlock({
     const painted = colours ? paint(colours, kept) : null;
     if (!painted) {
       return kept.map((p, i) =>
-        p.kind === mark ? (
+        marked(p) ? (
           <mark key={i} className={`lalt-review-word-${mark}`}>
             {p.text}
           </mark>
@@ -222,7 +225,7 @@ function ChangeBlock({
       );
     }
     return painted.map((p, i) =>
-      p.mark.kind === mark ? (
+      marked(p.mark) ? (
         <mark key={i} className={`lalt-review-word-${mark} lalt-review-tok`} style={tokenStyle(p)}>
           {p.text}
         </mark>
@@ -317,4 +320,15 @@ function ChangeBlock({
       ) : null}
     </div>
   );
+}
+
+// Words are marked only when the old and new lines still share some of their
+// text: in a block rewritten from scratch every word would light up, which
+// says nothing the line colour does not already say.
+export function similarEnough(parts: Part[]): boolean {
+  const size = (kind: Part["kind"]) =>
+    parts.filter((p) => p.kind === kind).reduce((n, p) => n + p.text.replace(/\s+/g, "").length, 0);
+  const same = size("same");
+  const longest = Math.max(same + size("removed"), same + size("added"));
+  return longest > 0 && same / longest >= 0.3;
 }

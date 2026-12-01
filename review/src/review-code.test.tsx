@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { codeRows } from "./code";
-import { ReviewCode } from "./review-code";
+import { ReviewCode, similarEnough } from "./review-code";
+import { wordParts } from "./diff";
 
 const lines = (n: number, from = 1) => Array.from({ length: n }, (_, i) => `line ${from + i}\n`).join("");
 const before = lines(20);
@@ -63,5 +64,28 @@ describe("ReviewCode", () => {
   it("says so when nothing changed", () => {
     render(<ReviewCode before="same" after="same" />);
     expect(screen.getByText("Aucun changement.")).toBeTruthy();
+  });
+});
+
+describe("word marks", () => {
+  afterEach(cleanup);
+
+  it("are kept for a line that changed a little and dropped for a rewritten block", () => {
+    expect(similarEnough(wordParts("const [options, setOptions] = useState<Model[]>([]);\n", "const [choosing, setChoosing] = useState(false);\n", "code"))).toBe(true);
+    expect(similarEnough(wordParts("<select value={v}>\n  <option/>\n</select>\n", "<>\n  <button onClick={open}/>\n</>\n", "code"))).toBe(false);
+  });
+
+  it("never mark indentation alone", () => {
+    const { container } = render(<ReviewCode before={"a(1)\n"} after={"  a(2)\n"} />);
+    const marks = [...container.querySelectorAll("mark")].map((m) => m.textContent);
+    expect(marks.every((m) => (m ?? "").trim() !== "")).toBe(true);
+  });
+});
+
+describe("code words", () => {
+  it("cut at identifiers and punctuation, so an unchanged call stays unmarked", () => {
+    const parts = wordParts("useState<Model[]>([]);", "useState(false);", "code");
+    expect(parts.filter((p) => p.kind !== "same").map((p) => p.text.trim()).join(" ")).not.toContain("useState");
+    expect(parts.find((p) => p.kind === "same")?.text).toBe("useState");
   });
 });
