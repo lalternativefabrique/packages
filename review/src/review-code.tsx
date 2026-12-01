@@ -1,8 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { codeRows } from "./code";
 import type { CodeNote, CodeRow } from "./code";
 import { wordParts } from "./diff";
+import { blockColours, languageOf, paint, tokenize } from "./syntax";
+import type { Tok } from "./syntax";
 
 export interface ReviewCodeLabels {
   comment: string;
@@ -43,12 +46,67 @@ export interface ReviewCodeProps {
   onComment?: (comment: CodeComment) => Promise<void>;
   labels?: Partial<ReviewCodeLabels>;
   className?: string;
+  /** The file's path: its extension picks the syntax colours. */
+  path?: string;
+  /** A Shiki language id, over the one the path gives. */
+  language?: string;
+}
+
+interface Syntax {
+  before: Tok[][];
+  after: Tok[][];
+}
+
+function useSyntax(before: string, after: string, lang: string | null): Syntax | null {
+  const [syntax, setSyntax] = useState<{ key: string; value: Syntax } | null>(null);
+  const key = `${lang}\u0000${before}\u0000${after}`;
+  useEffect(() => {
+    if (!lang) return;
+    let alive = true;
+    Promise.all([tokenize(before, lang), tokenize(after, lang)])
+      .then(([b, a]) => {
+        if (alive && b && a) setSyntax({ key, value: { before: b, after: a } });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [before, after, lang, key]);
+  return syntax?.key === key ? syntax.value : null;
+}
+
+function tokenStyle(t: Tok): CSSProperties | undefined {
+  if (!t.light && !t.dark) return undefined;
+  return { "--lalt-review-tok-light": t.light, "--lalt-review-tok-dark": t.dark } as CSSProperties;
+}
+
+function Coloured({ tokens }: { tokens: Tok[] }) {
+  return (
+    <>
+      {tokens.map((t, i) => (
+        <span key={i} className="lalt-review-tok" style={tokenStyle(t)}>
+          {t.text}
+        </span>
+      ))}
+    </>
+  );
 }
 
 /** A file's change read as code: line numbers, folded context, notes, a comment per change. */
-export function ReviewCode({ before, after, context = 3, notes, onComment, labels: overrides, className }: ReviewCodeProps) {
+export function ReviewCode({
+  before,
+  after,
+  context = 3,
+  notes,
+  onComment,
+  labels: overrides,
+  className,
+  path,
+  language,
+}: ReviewCodeProps) {
   const labels = { ...defaultCodeLabels, ...overrides };
   const rows = useMemo(() => codeRows(before, after, context, notes), [before, after, context, notes]);
+  const syntax = useSyntax(before, after, language ?? languageOf(path));
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
   if (before === after) {
@@ -59,7 +117,7 @@ export function ReviewCode({ before, after, context = 3, notes, onComment, label
       <div className="lalt-review-code-lines">
         {rows.map((r) => {
           if (r.kind === "fold" && open[r.key]) {
-            return r.rows.map((s) => <SameLine key={s.key} row={s} />);
+            return r.rows.map((s) => <SameLine key={s.key} row={s} syntax={syntax} />);
           }
           return (
             <Row
@@ -68,6 +126,7 @@ export function ReviewCode({ before, after, context = 3, notes, onComment, label
               labels={labels}
               onUnfold={() => setOpen((all) => ({ ...all, [r.key]: true }))}
               onComment={onComment}
+              syntax={syntax}
             />
           );
         })}
@@ -76,13 +135,14 @@ export function ReviewCode({ before, after, context = 3, notes, onComment, label
   );
 }
 
-function SameLine({ row }: { row: Extract<CodeRow, { kind: "same" }> }) {
+function SameLine({ row, syntax }: { row: Extract<CodeRow, { kind: "same" }>; syntax: Syntax | null }) {
+  const tokens = syntax?.after[row.new - 1];
   return (
     <div className="lalt-review-code-line">
       <span className="lalt-review-code-num">{row.old}</span>
       <span className="lalt-review-code-num">{row.new}</span>
       <span className="lalt-review-code-sign" />
-      <span className="lalt-review-code-text">{row.text}</span>
+      <span className="lalt-review-code-text">{tokens ? <Coloured tokens={tokens} /> : row.text}</span>
     </div>
   );
 }
@@ -96,15 +156,17 @@ function Row({
   labels,
   onUnfold,
   onComment,
+  syntax,
 }: {
   row: CodeRow;
   labels: ReviewCodeLabels;
   onUnfold: () => void;
   onComment?: (comment: CodeComment) => Promise<void>;
+  syntax: Syntax | null;
 }) {
   switch (r.kind) {
     case "same":
-      return <SameLine row={r} />;
+      return <SameLine row={r} syntax={syntax} />;
     case "fold":
       return (
         <button type="button" className="lalt-review-code-fold" onClick={onUnfold}>
@@ -119,7 +181,7 @@ function Row({
         </div>
       );
     case "change":
-      return <ChangeBlock change={r} labels={labels} onComment={onComment} />;
+      return <ChangeBlock change={r} labels={labels} onComment={onComment} syntax={syntax} />;
   }
 }
 
@@ -127,10 +189,12 @@ function ChangeBlock({
   change: c,
   labels,
   onComment,
+  syntax,
 }: {
   change: Extract<CodeRow, { kind: "change" }>;
   labels: ReviewCodeLabels;
   onComment?: (comment: CodeComment) => Promise<void>;
+  syntax: Syntax | null;
 }) {
   const parts = useMemo(() => wordParts(c.before, c.after), [c.before, c.after]);
   const [asking, setAsking] = useState(false);
@@ -139,10 +203,15 @@ function ChangeBlock({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const side = (hide: "added" | "removed", mark: "removed" | "added") =>
-    parts
-      .filter((p) => p.kind !== hide)
-      .map((p, i) =>
+  const side = (hide: "added" | "removed", mark: "removed" | "added"): ReactNode => {
+    const kept = parts.filter((p) => p.kind !== hide);
+    const colours =
+      mark === "removed"
+        ? blockColours(syntax?.before ?? null, c.oldFrom, c.oldCount, c.before)
+        : blockColours(syntax?.after ?? null, c.newFrom, c.newCount, c.after);
+    const painted = colours ? paint(colours, kept) : null;
+    if (!painted) {
+      return kept.map((p, i) =>
         p.kind === mark ? (
           <mark key={i} className={`lalt-review-word-${mark}`}>
             {p.text}
@@ -151,6 +220,19 @@ function ChangeBlock({
           <span key={i}>{p.text}</span>
         ),
       );
+    }
+    return painted.map((p, i) =>
+      p.mark.kind === mark ? (
+        <mark key={i} className={`lalt-review-word-${mark} lalt-review-tok`} style={tokenStyle(p)}>
+          {p.text}
+        </mark>
+      ) : (
+        <span key={i} className="lalt-review-tok" style={tokenStyle(p)}>
+          {p.text}
+        </span>
+      ),
+    );
+  };
   const send = async () => {
     const said = text.trim();
     if (!said || !onComment) return;
