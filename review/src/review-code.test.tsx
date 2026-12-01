@@ -47,18 +47,59 @@ describe("ReviewCode", () => {
     expect(screen.getByText("line 3")).toBeTruthy();
   });
 
-  it("sends a comment on one change and shows it as sent", async () => {
+  it("sends a comment on the added line and shows it under that line", async () => {
     const onComment = vi.fn(() => Promise.resolve());
     render(<ReviewCode before={before} after={after} onComment={onComment} />);
-    fireEvent.click(screen.getByRole("button", { name: "Commenter" }));
-    fireEvent.change(screen.getByLabelText("Commenter"), { target: { value: "keep the old name" } });
+    const [, added] = screen.getAllByRole("button", { name: "Commenter la ligne 10" });
+    fireEvent.click(added);
+    fireEvent.change(screen.getByRole("textbox", { name: "Commenter la ligne 10" }), {
+      target: { value: "keep the old name" },
+    });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
     });
-    expect(onComment).toHaveBeenCalledWith(
-      expect.objectContaining({ line: 10, before: "line 10\n", after: "changed 10\n", text: "keep the old name" }),
-    );
+    expect(onComment).toHaveBeenCalledWith({ changeId: "c0", line: 10, before: "", after: "changed 10", text: "keep the old name" });
     expect(screen.getByText("keep the old name")).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("comments an unchanged line and a removed one too", async () => {
+    const onComment = vi.fn(() => Promise.resolve());
+    render(<ReviewCode before={before} after={after} onComment={onComment} />);
+    fireEvent.click(screen.getByRole("button", { name: "Commenter la ligne 8" }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "why here" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+    });
+    expect(onComment).toHaveBeenLastCalledWith({ changeId: "l8", line: 8, before: "line 8", after: "line 8", text: "why here" });
+    const [removed] = screen.getAllByRole("button", { name: "Commenter la ligne 10" });
+    fireEvent.click(removed);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "was fine" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+    });
+    expect(onComment).toHaveBeenLastCalledWith({ changeId: "c0", line: 10, before: "line 10", after: "", text: "was fine" });
+  });
+
+  it("offers no comment button without onComment", () => {
+    render(<ReviewCode before={before} after={after} />);
+    expect(screen.queryByRole("button", { name: /Commenter la ligne/ })).toBeNull();
+  });
+
+  it("side by side, puts each removed line in front of the line that replaces it", () => {
+    const { container } = render(
+      <ReviewCode layout="split" before={"a\nb\nc\nd\n"} after={"a\nB\nC\nX\nd\n"} />,
+    );
+    const rows = [...container.querySelectorAll(".lalt-review-code-row")].map((row) =>
+      [...row.querySelectorAll(".lalt-review-code-half")].map((h) => h.querySelector(".lalt-review-code-text")?.textContent ?? ""),
+    );
+    expect(rows).toEqual([
+      ["a", "a"],
+      ["b", "B"],
+      ["c", "C"],
+      ["", "X"],
+      ["d", "d"],
+    ]);
   });
 
   it("says so when nothing changed", () => {

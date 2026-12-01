@@ -13,7 +13,7 @@ function Playground() {
   const [view, setView] = useState<View>("code");
   const [sample, setSample] = useState<keyof typeof CODE>("tsx");
   const [context, setContext] = useState(3);
-  const [layout, setLayout] = useState<"split" | "inline">("split");
+  const [layout, setLayout] = useState<"split" | "inline">("inline");
   const [log, setLog] = useState<string[]>([]);
 
   useEffect(() => {
@@ -52,15 +52,14 @@ function Playground() {
               <input type="number" min={0} max={10} value={context} onChange={(e) => setContext(Number(e.target.value))} />
             </label>
           </>
-        ) : (
-          <label>
-            Disposition
-            <select value={layout} onChange={(e) => setLayout(e.target.value as "split" | "inline")}>
-              <option value="split">Côte à côte</option>
-              <option value="inline">Une colonne</option>
-            </select>
-          </label>
-        )}
+        ) : null}
+        <label>
+          Disposition
+          <select value={layout} onChange={(e) => setLayout(e.target.value as "split" | "inline")}>
+            <option value="inline">Une colonne</option>
+            <option value="split">Côte à côte</option>
+          </select>
+        </label>
         <button type="button" onClick={() => setDark((d) => !d)}>
           {dark ? "Thème clair" : "Thème sombre"}
         </button>
@@ -76,6 +75,7 @@ function Playground() {
               after={code.after}
               notes={code.notes}
               context={context}
+              layout={layout}
               onComment={async (c: CodeComment) => {
                 await new Promise((r) => setTimeout(r, 300));
                 said(`comment line ${c.line}: ${c.text}`);

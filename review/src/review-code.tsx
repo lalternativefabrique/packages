@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 
 import { codeRows } from "./code";
 import type { CodeNote, CodeRow } from "./code";
@@ -10,6 +10,7 @@ import type { Tok } from "./syntax";
 
 export interface ReviewCodeLabels {
   comment: string;
+  commentLine: (line: number) => string;
   send: string;
   cancel: string;
   sent: string;
@@ -20,6 +21,7 @@ export interface ReviewCodeLabels {
 
 export const defaultCodeLabels: ReviewCodeLabels = {
   comment: "Commenter",
+  commentLine: (line) => `Commenter la ligne ${line}`,
   send: "Envoyer",
   cancel: "Annuler",
   sent: "Envoyé",
@@ -29,10 +31,13 @@ export const defaultCodeLabels: ReviewCodeLabels = {
 };
 
 export interface CodeComment {
+  /** The change the line belongs to, or `l<line>` for an unchanged line. */
   changeId: string;
+  /** The line as it was; empty for an added line. */
   before: string;
+  /** The line as it is; empty for a removed line. */
   after: string;
-  /** First line of the change in the new version, or where it was removed. */
+  /** The line in the new version, or in the old one for a removed line. */
   line: number;
   text: string;
 }
@@ -43,7 +48,7 @@ export interface ReviewCodeProps {
   /** Unchanged lines kept around each change; longer runs fold. */
   context?: number;
   notes?: CodeNote[];
-  /** Sends a comment on one change. Absent: no comment button. */
+  /** Sends a comment on one line. Absent: no comment button. */
   onComment?: (comment: CodeComment) => Promise<void>;
   labels?: Partial<ReviewCodeLabels>;
   className?: string;
@@ -51,6 +56,8 @@ export interface ReviewCodeProps {
   path?: string;
   /** A Shiki language id, over the one the path gives. */
   language?: string;
+  /** One column, or the old code on the left and the new on the right. */
+  layout?: "inline" | "split";
 }
 
 interface Syntax {
@@ -76,24 +83,82 @@ function useSyntax(before: string, after: string, lang: string | null): Syntax |
   return syntax?.key === key ? syntax.value : null;
 }
 
+interface Piece extends Tok {
+  marked: boolean;
+}
+
+/** One line of the file as shown: where it sits on each side and its coloured, marked runs. */
+interface Line {
+  key: string;
+  kind: "same" | "removed" | "added";
+  old?: number;
+  new?: number;
+  text: string;
+  pieces: Piece[];
+  changeId: string;
+}
+
 function tokenStyle(t: Tok): CSSProperties | undefined {
   if (!t.light && !t.dark) return undefined;
   return { "--lalt-review-tok-light": t.light, "--lalt-review-tok-dark": t.dark } as CSSProperties;
 }
 
-function Coloured({ tokens }: { tokens: Tok[] }) {
-  return (
-    <>
-      {tokens.map((t, i) => (
-        <span key={i} className="lalt-review-tok" style={tokenStyle(t)}>
-          {t.text}
-        </span>
-      ))}
-    </>
-  );
+function byLine(pieces: Piece[]): Piece[][] {
+  const lines: Piece[][] = [[]];
+  for (const p of pieces) {
+    const cut = p.text.split("\n");
+    cut.forEach((text, i) => {
+      if (i > 0) lines.push([]);
+      if (text) lines[lines.length - 1].push({ ...p, text });
+    });
+  }
+  if (lines.length > 1 && lines[lines.length - 1].length === 0) lines.pop();
+  return lines;
 }
 
-/** A file's change read as code: line numbers, folded context, notes, a comment per change. */
+function sameLine(row: Extract<CodeRow, { kind: "same" }>, syntax: Syntax | null): Line {
+  const tokens = syntax?.after[row.new - 1];
+  return {
+    key: `s${row.old}-${row.new}`,
+    kind: "same",
+    old: row.old,
+    new: row.new,
+    text: row.text,
+    pieces: tokens ? tokens.map((t) => ({ ...t, marked: false })) : [{ text: row.text, marked: false }],
+    changeId: `l${row.new}`,
+  };
+}
+
+function changeLines(c: Extract<CodeRow, { kind: "change" }>, syntax: Syntax | null): { removed: Line[]; added: Line[] } {
+  const parts = wordParts(c.before, c.after, "code");
+  const worth = similarEnough(parts);
+  const side = (hide: Part["kind"], kind: "removed" | "added", from: number, count: number, text: string, lines: Tok[][] | null) => {
+    const kept = parts.filter((p) => p.kind !== hide);
+    const mark = (p: Part) => worth && p.kind === kind && p.text.trim() !== "";
+    const colours = blockColours(lines, from, count, text);
+    const painted = colours ? paint(colours, kept) : null;
+    const pieces: Piece[] = painted
+      ? painted.map((p) => ({ text: p.text, light: p.light, dark: p.dark, marked: mark(p.mark) }))
+      : kept.map((p) => ({ text: p.text, marked: mark(p) }));
+    const texts = text.split("\n");
+    return byLine(pieces)
+      .slice(0, count)
+      .map((linePieces, i): Line => ({
+        key: `${kind}${c.id}-${i}`,
+        kind,
+        ...(kind === "removed" ? { old: from + i } : { new: from + i }),
+        text: texts[i] ?? "",
+        pieces: linePieces,
+        changeId: c.id,
+      }));
+  };
+  return {
+    removed: c.oldCount > 0 ? side("added", "removed", c.oldFrom, c.oldCount, c.before, syntax?.before ?? null) : [],
+    added: c.newCount > 0 ? side("removed", "added", c.newFrom, c.newCount, c.after, syntax?.after ?? null) : [],
+  };
+}
+
+/** A file's change read as code: line numbers, folded context, notes, a comment on any line. */
 export function ReviewCode({
   before,
   after,
@@ -104,219 +169,288 @@ export function ReviewCode({
   className,
   path,
   language,
+  layout = "inline",
 }: ReviewCodeProps) {
   const labels = { ...defaultCodeLabels, ...overrides };
   const rows = useMemo(() => codeRows(before, after, context, notes), [before, after, context, notes]);
   const syntax = useSyntax(before, after, language ?? languageOf(path));
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [asking, setAsking] = useState<string | null>(null);
+  const [sent, setSent] = useState<Record<string, string[]>>({});
 
   if (before === after) {
     return <p className={["lalt-review-code", "lalt-review-hint", className].filter(Boolean).join(" ")}>{labels.noChange}</p>;
   }
+
+  const split = layout === "split";
+  const ask = onComment
+    ? (line: Line) => () => setAsking((current) => (current === line.key ? null : line.key))
+    : undefined;
+  const thread = (lines: Line[]) =>
+    lines
+      .filter((l) => asking === l.key || sent[l.key]?.length)
+      .map((l) => (
+        <Thread
+          key={`t${l.key}`}
+          line={l}
+          labels={labels}
+          asking={asking === l.key}
+          sent={sent[l.key] ?? []}
+          onCancel={() => setAsking(null)}
+          onSend={async (text) => {
+            await onComment?.({
+              changeId: l.changeId,
+              before: l.kind === "added" ? "" : l.text,
+              after: l.kind === "removed" ? "" : l.text,
+              line: l.new ?? l.old ?? 0,
+              text,
+            });
+            setSent((all) => ({ ...all, [l.key]: [...(all[l.key] ?? []), text] }));
+            setAsking(null);
+          }}
+        />
+      ));
+  const sames = (same: Extract<CodeRow, { kind: "same" }>[]) =>
+    same.map((s) => {
+      const line = sameLine(s, syntax);
+      return (
+        <Fragment key={line.key}>
+          {split ? (
+            <SplitRow left={line} right={line} labels={labels} ask={ask} />
+          ) : (
+            <InlineLine line={line} labels={labels} ask={ask} />
+          )}
+          {thread([line])}
+        </Fragment>
+      );
+    });
+
   return (
-    <div className={["lalt-review", "lalt-review-code", className].filter(Boolean).join(" ")}>
+    <div className={["lalt-review", "lalt-review-code", split ? "lalt-review-code-split" : "", className].filter(Boolean).join(" ")}>
       <div className="lalt-review-code-lines">
         {rows.map((r) => {
-          if (r.kind === "fold" && open[r.key]) {
-            return r.rows.map((s) => <SameLine key={s.key} row={s} syntax={syntax} />);
+          switch (r.kind) {
+            case "same":
+              return sames([r]);
+            case "fold":
+              return open[r.key] ? (
+                sames(r.rows)
+              ) : (
+                <button
+                  key={r.key}
+                  type="button"
+                  className="lalt-review-code-fold"
+                  onClick={() => setOpen((all) => ({ ...all, [r.key]: true }))}
+                >
+                  ⋯ {labels.unchanged(r.rows.length)}
+                </button>
+              );
+            case "note":
+              return (
+                <div key={r.key} className="lalt-review-code-note">
+                  {r.note.author ? <strong>{r.note.author} : </strong> : null}
+                  {r.note.text}
+                </div>
+              );
+            case "change": {
+              const { removed, added } = changeLines(r, syntax);
+              if (!split) {
+                return (
+                  <Fragment key={r.key}>
+                    {[...removed, ...added].map((l) => (
+                      <Fragment key={l.key}>
+                        <InlineLine line={l} labels={labels} ask={ask} />
+                        {thread([l])}
+                      </Fragment>
+                    ))}
+                  </Fragment>
+                );
+              }
+              const pairs = Math.max(removed.length, added.length);
+              return (
+                <Fragment key={r.key}>
+                  {Array.from({ length: pairs }, (_, i) => (
+                    <Fragment key={`${r.key}-${i}`}>
+                      <SplitRow left={removed[i]} right={added[i]} labels={labels} ask={ask} />
+                      {thread([removed[i], added[i]].filter((l): l is Line => !!l))}
+                    </Fragment>
+                  ))}
+                </Fragment>
+              );
+            }
           }
-          return (
-            <Row
-              key={r.key}
-              row={r}
-              labels={labels}
-              onUnfold={() => setOpen((all) => ({ ...all, [r.key]: true }))}
-              onComment={onComment}
-              syntax={syntax}
-            />
-          );
         })}
       </div>
     </div>
   );
 }
 
-function SameLine({ row, syntax }: { row: Extract<CodeRow, { kind: "same" }>; syntax: Syntax | null }) {
-  const tokens = syntax?.after[row.new - 1];
+const SIGN = { same: "", removed: "−", added: "+" } as const;
+
+function Pieces({ line }: { line: Line }) {
   return (
-    <div className="lalt-review-code-line">
-      <span className="lalt-review-code-num">{row.old}</span>
-      <span className="lalt-review-code-num">{row.new}</span>
-      <span className="lalt-review-code-sign" />
-      <span className="lalt-review-code-text">{tokens ? <Coloured tokens={tokens} /> : row.text}</span>
+    <>
+      {line.pieces.map((p, i) =>
+        p.marked ? (
+          <mark key={i} className={`lalt-review-word-${line.kind} lalt-review-tok`} style={tokenStyle(p)}>
+            {p.text}
+          </mark>
+        ) : (
+          <span key={i} className="lalt-review-tok" style={tokenStyle(p)}>
+            {p.text}
+          </span>
+        ),
+      )}
+    </>
+  );
+}
+
+function AddComment({ line, labels, ask }: { line: Line; labels: ReviewCodeLabels; ask?: (line: Line) => () => void }) {
+  if (!ask) return null;
+  return (
+    <button
+      type="button"
+      className="lalt-review-code-add"
+      aria-label={labels.commentLine(line.new ?? line.old ?? 0)}
+      title={labels.comment}
+      onClick={ask(line)}
+    >
+      +
+    </button>
+  );
+}
+
+function InlineLine({ line, labels, ask }: { line: Line; labels: ReviewCodeLabels; ask?: (line: Line) => () => void }) {
+  return (
+    <div className={`lalt-review-code-line${line.kind === "same" ? "" : ` lalt-review-code-${line.kind}`}`}>
+      <span className="lalt-review-code-num">{line.old ?? ""}</span>
+      <span className="lalt-review-code-num">{line.new ?? ""}</span>
+      <span className="lalt-review-code-sign">
+        <AddComment line={line} labels={labels} ask={ask} />
+        {SIGN[line.kind]}
+      </span>
+      <span className="lalt-review-code-text">
+        <Pieces line={line} />
+      </span>
     </div>
   );
 }
 
-function numbers(from: number, count: number): string {
-  return Array.from({ length: count }, (_, i) => String(from + i)).join("\n");
+function Half({
+  line,
+  side,
+  labels,
+  ask,
+}: {
+  line?: Line;
+  side: "old" | "new";
+  labels: ReviewCodeLabels;
+  ask?: (line: Line) => () => void;
+}) {
+  if (!line) return <div className="lalt-review-code-half lalt-review-code-empty" />;
+  return (
+    <div className={`lalt-review-code-half${line.kind === "same" ? "" : ` lalt-review-code-${line.kind}`}`}>
+      <span className="lalt-review-code-num">{side === "old" ? line.old : line.new}</span>
+      <span className="lalt-review-code-sign">
+        {side === "new" || line.kind === "removed" ? <AddComment line={line} labels={labels} ask={ask} /> : null}
+        {SIGN[line.kind]}
+      </span>
+      <span className="lalt-review-code-text">
+        <Pieces line={line} />
+      </span>
+    </div>
+  );
 }
 
-function Row({
-  row: r,
+function SplitRow({
+  left,
+  right,
   labels,
-  onUnfold,
-  onComment,
-  syntax,
+  ask,
 }: {
-  row: CodeRow;
+  left?: Line;
+  right?: Line;
   labels: ReviewCodeLabels;
-  onUnfold: () => void;
-  onComment?: (comment: CodeComment) => Promise<void>;
-  syntax: Syntax | null;
+  ask?: (line: Line) => () => void;
 }) {
-  switch (r.kind) {
-    case "same":
-      return <SameLine row={r} syntax={syntax} />;
-    case "fold":
-      return (
-        <button type="button" className="lalt-review-code-fold" onClick={onUnfold}>
-          ⋯ {labels.unchanged(r.rows.length)}
-        </button>
-      );
-    case "note":
-      return (
-        <div className="lalt-review-code-note">
-          {r.note.author ? <strong>{r.note.author} : </strong> : null}
-          {r.note.text}
-        </div>
-      );
-    case "change":
-      return <ChangeBlock change={r} labels={labels} onComment={onComment} syntax={syntax} />;
-  }
+  return (
+    <div className="lalt-review-code-row">
+      <Half line={left} side="old" labels={labels} ask={ask} />
+      <Half line={right} side="new" labels={labels} ask={ask} />
+    </div>
+  );
 }
 
-function ChangeBlock({
-  change: c,
+function Thread({
+  line,
   labels,
-  onComment,
-  syntax,
+  asking,
+  sent,
+  onCancel,
+  onSend,
 }: {
-  change: Extract<CodeRow, { kind: "change" }>;
+  line: Line;
   labels: ReviewCodeLabels;
-  onComment?: (comment: CodeComment) => Promise<void>;
-  syntax: Syntax | null;
+  asking: boolean;
+  sent: string[];
+  onCancel: () => void;
+  onSend: (text: string) => Promise<void>;
 }) {
-  const parts = useMemo(() => wordParts(c.before, c.after, "code"), [c.before, c.after]);
-  const worthMarking = useMemo(() => similarEnough(parts), [parts]);
-  const [asking, setAsking] = useState(false);
   const [text, setText] = useState("");
-  const [sent, setSent] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const side = (hide: "added" | "removed", mark: "removed" | "added"): ReactNode => {
-    const kept = parts.filter((p) => p.kind !== hide);
-    const marked = (p: Part) => worthMarking && p.kind === mark && p.text.trim() !== "";
-    const colours =
-      mark === "removed"
-        ? blockColours(syntax?.before ?? null, c.oldFrom, c.oldCount, c.before)
-        : blockColours(syntax?.after ?? null, c.newFrom, c.newCount, c.after);
-    const painted = colours ? paint(colours, kept) : null;
-    if (!painted) {
-      return kept.map((p, i) =>
-        marked(p) ? (
-          <mark key={i} className={`lalt-review-word-${mark}`}>
-            {p.text}
-          </mark>
-        ) : (
-          <span key={i}>{p.text}</span>
-        ),
-      );
-    }
-    return painted.map((p, i) =>
-      marked(p.mark) ? (
-        <mark key={i} className={`lalt-review-word-${mark} lalt-review-tok`} style={tokenStyle(p)}>
-          {p.text}
-        </mark>
-      ) : (
-        <span key={i} className="lalt-review-tok" style={tokenStyle(p)}>
-          {p.text}
-        </span>
-      ),
-    );
-  };
   const send = async () => {
     const said = text.trim();
-    if (!said || !onComment) return;
+    if (!said) return;
     setSending(true);
     setError(null);
     try {
-      await onComment({ changeId: c.id, before: c.before, after: c.after, line: c.newFrom, text: said });
-      setSent((all) => [...all, said]);
+      await onSend(said);
       setText("");
-      setAsking(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setSending(false);
     }
   };
-
   return (
-    <div className="lalt-review-code-change">
-      {c.oldCount > 0 ? (
-        <div className="lalt-review-code-line lalt-review-code-removed">
-          <span className="lalt-review-code-num">{numbers(c.oldFrom, c.oldCount)}</span>
-          <span className="lalt-review-code-num" />
-          <span className="lalt-review-code-sign">−</span>
-          <span className="lalt-review-code-text">{side("added", "removed")}</span>
-        </div>
-      ) : null}
-      {c.newCount > 0 ? (
-        <div className="lalt-review-code-line lalt-review-code-added">
-          <span className="lalt-review-code-num" />
-          <span className="lalt-review-code-num">{numbers(c.newFrom, c.newCount)}</span>
-          <span className="lalt-review-code-sign">+</span>
-          <span className="lalt-review-code-text">{side("removed", "added")}</span>
-        </div>
-      ) : null}
+    <div className="lalt-review-code-thread">
       {sent.map((s, i) => (
         <div key={i} className="lalt-review-code-note lalt-review-code-sent">
           <strong>{labels.sent} : </strong>
           {s}
         </div>
       ))}
-      {onComment ? (
-        asking ? (
-          <div className="lalt-review-ask">
-            <textarea
-              autoFocus
-              rows={2}
-              value={text}
-              aria-label={labels.comment}
-              placeholder={labels.commentPlaceholder}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void send();
-                }
-                if (e.key === "Escape") setAsking(false);
-              }}
-            />
-            {error ? <div className="lalt-review-error">{error}</div> : null}
-            <span className="lalt-review-toolbar-actions">
-              <button type="button" className="lalt-review-btn" onClick={() => setAsking(false)}>
-                {labels.cancel}
-              </button>
-              <button
-                type="button"
-                className="lalt-review-btn lalt-review-btn-primary"
-                disabled={sending || !text.trim()}
-                onClick={() => void send()}
-              >
-                {labels.send}
-              </button>
-            </span>
-          </div>
-        ) : (
-          <div className="lalt-review-code-actions">
-            <button type="button" className="lalt-review-btn" onClick={() => setAsking(true)}>
-              {labels.comment}
-            </button>
-          </div>
-        )
+      {asking ? (
+        <div className="lalt-review-code-ask">
+          <textarea
+            autoFocus
+            rows={1}
+            value={text}
+            aria-label={labels.commentLine(line.new ?? line.old ?? 0)}
+            placeholder={labels.commentPlaceholder}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void send();
+              }
+              if (e.key === "Escape") onCancel();
+            }}
+          />
+          <button type="button" className="lalt-review-btn" onClick={onCancel}>
+            {labels.cancel}
+          </button>
+          <button
+            type="button"
+            className="lalt-review-btn lalt-review-btn-primary"
+            disabled={sending || !text.trim()}
+            onClick={() => void send()}
+          >
+            {labels.send}
+          </button>
+          {error ? <div className="lalt-review-error">{error}</div> : null}
+        </div>
       ) : null}
     </div>
   );

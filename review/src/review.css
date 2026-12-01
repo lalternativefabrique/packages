@@ -362,28 +362,92 @@
   font-size: 13px;
   white-space: pre-wrap;
 }
-.lalt-review-code-actions,
-.lalt-review-code-change > .lalt-review-ask {
-  margin: 4px 8px 8px 7em;
-  font-family: system-ui, sans-serif;
-}
-.lalt-review-code-change {
+.lalt-review-code-sign {
   position: relative;
 }
-.lalt-review-code-actions {
+.lalt-review-code-add {
   position: absolute;
-  top: 1px;
-  right: 8px;
-  margin: 0;
+  top: 50%;
+  left: -0.55em;
+  width: 1.5em;
+  height: 1.5em;
+  margin-top: -0.75em;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: #2e6bd8;
+  color: #fff;
+  font: 600 12px/1 system-ui, sans-serif;
+  cursor: pointer;
   opacity: 0;
 }
-.lalt-review-code-actions .lalt-review-btn {
-  padding: 1px 8px;
-  font-size: 12px;
-}
-.lalt-review-code-change:hover .lalt-review-code-actions,
-.lalt-review-code-change:focus-within .lalt-review-code-actions {
+.lalt-review-code-line:hover .lalt-review-code-add,
+.lalt-review-code-half:hover .lalt-review-code-add,
+.lalt-review-code-add:focus-visible {
   opacity: 1;
+}
+.lalt-review-code-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 0 6px;
+}
+.lalt-review-code-thread .lalt-review-code-note {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.lalt-review-code-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 8px 0 7em;
+  max-width: 48rem;
+  font-family: system-ui, sans-serif;
+}
+.lalt-review-code-ask textarea {
+  flex: 1 1 20rem;
+  min-height: 2em;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 4px 8px;
+  border: 1px solid var(--lalt-review-note-border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.lalt-review-code-ask .lalt-review-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.lalt-review-code-split .lalt-review-code-lines {
+  overflow-x: hidden;
+}
+.lalt-review-code-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.lalt-review-code-half {
+  display: grid;
+  grid-template-columns: 3.5em 1.5em minmax(0, 1fr);
+  min-width: 0;
+}
+.lalt-review-code-half + .lalt-review-code-half {
+  border-left: 1px solid var(--lalt-review-border);
+}
+.lalt-review-code-half .lalt-review-code-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lalt-review-code-empty {
+  background: var(--lalt-review-surface);
+}
+.lalt-review-code-split .lalt-review-code-note,
+.lalt-review-code-split .lalt-review-code-ask {
+  margin-left: 5em;
 }
 
 .lalt-review-tok {
