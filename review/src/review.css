@@ -367,8 +367,19 @@
   margin: 4px 8px 8px 7em;
   font-family: system-ui, sans-serif;
 }
+.lalt-review-code-change {
+  position: relative;
+}
 .lalt-review-code-actions {
+  position: absolute;
+  top: 1px;
+  right: 8px;
+  margin: 0;
   opacity: 0;
+}
+.lalt-review-code-actions .lalt-review-btn {
+  padding: 1px 8px;
+  font-size: 12px;
 }
 .lalt-review-code-change:hover .lalt-review-code-actions,
 .lalt-review-code-change:focus-within .lalt-review-code-actions {

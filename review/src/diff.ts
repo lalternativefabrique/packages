@@ -13,13 +13,22 @@ function tokens(text: string): string[] {
   return text.match(/\s+|[^\s]+/g) ?? [];
 }
 
+function codeTokens(text: string): string[] {
+  return text.match(/\s+|[\p{L}\p{N}_$]+|[^\s\p{L}\p{N}_$]/gu) ?? [];
+}
+
 function lines(text: string): string[] {
   return text.match(/[^\n]*\n|[^\n]+/g) ?? [];
 }
 
-/** Word-level parts of one change, to show which words moved inside its lines. */
-export function wordParts(before: string, after: string): Part[] {
-  return diffTokens(tokens(before), tokens(after));
+/**
+ * Word-level parts of one change, to show which words moved inside its lines.
+ * For code, words are identifiers and each punctuation mark stands alone, so
+ * `useState<Model[]>([])` → `useState(false)` keeps `useState(` unchanged.
+ */
+export function wordParts(before: string, after: string, mode: "prose" | "code" = "prose"): Part[] {
+  const split = mode === "code" ? codeTokens : tokens;
+  return diffTokens(split(before), split(after));
 }
 
 function diffTokens(a: string[], b: string[]): Part[] {
