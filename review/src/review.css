@@ -374,3 +374,18 @@
 .lalt-review-code-change:focus-within .lalt-review-code-actions {
   opacity: 1;
 }
+
+.lalt-review-tok {
+  color: var(--lalt-review-tok-light, inherit);
+}
+@media (prefers-color-scheme: dark) {
+  .lalt-review-tok {
+    color: var(--lalt-review-tok-dark, inherit);
+  }
+}
+.dark .lalt-review-tok {
+  color: var(--lalt-review-tok-dark, inherit);
+}
+.light .lalt-review-tok {
+  color: var(--lalt-review-tok-light, inherit);
+}
