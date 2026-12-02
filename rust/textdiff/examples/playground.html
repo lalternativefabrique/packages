@@ -25,6 +25,7 @@
   .diff { margin:0 20px 40px; border:1px solid var(--line); border-radius:10px; overflow:auto; }
   table { border-collapse:collapse; width:100%; font:12.5px/1.6 ui-monospace, monospace; }
   td { padding:0 8px; white-space:pre; vertical-align:top; }
+  .prose td:not(.n):not(.s) { white-space:pre-wrap; overflow-wrap:anywhere; }
   td.n { color:var(--soft); text-align:right; width:1%; user-select:none; }
   td.s { width:1%; color:var(--soft); user-select:none; }
   tr.del td { background:var(--del); } tr.add td { background:var(--add); }
@@ -62,6 +63,8 @@
   <select id="context"><option value="3">3 lignes</option><option value="10">10 lignes</option><option value="all">Tout</option></select>
   <button id="inline" class="on">Une colonne</button>
   <button id="split">Côte à côte</button>
+  <button id="before-only">Avant</button>
+  <button id="after-only">Après</button>
 </header>
 
 <div class="stats">
@@ -98,8 +101,8 @@ function units(text) {
 }
 
 function expandFold(row) {
-  const before = units($('before').value)
-  return before.slice(row.old - 1, row.old - 1 + row.count).map((text, i) => ({
+  const after = units($('after').value)
+  return after.slice(row.new - 1, row.new - 1 + row.count).map((text, i) => ({
     kind: 'same', old: row.old + i, new: row.new + i, text,
   }))
 }
@@ -144,10 +147,23 @@ function renderSplit(rows) {
   return `<table class="split">${out.join('')}</table>`
 }
 
+function renderSide(rows, side) {
+  const own = side === 'before' ? 'removed' : 'added'
+  const kind = side === 'before' ? 'del' : 'add'
+  const number = (r) => (side === 'before' ? r.old : r.new)
+  return '<table>' + rows.filter((r) => r.kind === 'same' || r.kind === 'fold' || r.kind === own).map((r) => {
+    if (r.kind === 'fold') return foldRow(r, 2)
+    if (r.kind === 'same') return `<tr><td class="n">${number(r)}</td><td>${esc(r.text)}</td></tr>`
+    return `<tr class="${kind}"><td class="n">${number(r)}</td><td>${withMarks(r.text, r.marks, kind)}</td></tr>`
+  }).join('') + '</table>'
+}
+
 function render() {
   if (!last) return
   const rows = visibleRows(last.diff.rows)
-  $('out').innerHTML = layout === 'inline' ? renderInline(rows) : renderSplit(rows)
+  const views = { inline: renderInline, split: renderSplit, before: (r) => renderSide(r, 'before'), after: (r) => renderSide(r, 'after') }
+  $('out').innerHTML = views[layout](rows)
+  $('out').classList.toggle('prose', $('mode').value === 'prose')
 }
 
 // The engine @lalternative/review 0.6.0 runs today, copied as is, to compare.
@@ -209,8 +225,14 @@ $('out').addEventListener('click', (e) => {
 
 for (const id of ['before', 'after']) $(id).addEventListener('input', schedule)
 for (const id of ['mode', 'context']) $(id).addEventListener('change', run)
-$('inline').onclick = () => { layout = 'inline'; $('inline').classList.add('on'); $('split').classList.remove('on'); render() }
-$('split').onclick = () => { layout = 'split'; $('split').classList.add('on'); $('inline').classList.remove('on'); render() }
+const layoutButtons = { inline: 'inline', split: 'split', before: 'before-only', after: 'after-only' }
+for (const [name, id] of Object.entries(layoutButtons)) {
+  $(id).onclick = () => {
+    layout = name
+    for (const other of Object.values(layoutButtons)) $(other).classList.toggle('on', other === id)
+    render()
+  }
+}
 
 const samples = {
   big() {

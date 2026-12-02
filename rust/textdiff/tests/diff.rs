@@ -215,7 +215,7 @@ fn prose_marks_whole_words() {
     let Row::Added { text, marks, .. } = &d.rows[1] else {
         panic!("{:?}", d.rows)
     };
-    assert_eq!(marked(text, marks), vec!["video, article or podcast"]);
+    assert_eq!(marked(text, marks), vec![", article or podcast"]);
 }
 
 #[test]
@@ -297,4 +297,17 @@ fn a_rewritten_paragraph_still_marks_what_changed() {
     assert!(changed
         .iter()
         .all(|m| !m.contains("Synthiz writes the summary")));
+}
+
+#[test]
+fn changed_words_separated_by_spaces_form_one_mark() {
+    let d = diff(
+        "The cells grew fast in the dark room.\n",
+        "The cells were measured every hour in the dark room.\n",
+        &prose(),
+    );
+    let Row::Added { text, marks, .. } = &d.rows[1] else {
+        panic!("{:?}", d.rows)
+    };
+    assert_eq!(marked(text, marks), vec!["were measured every hour"]);
 }

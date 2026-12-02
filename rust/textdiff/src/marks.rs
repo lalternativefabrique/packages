@@ -4,8 +4,6 @@ use crate::model::Utf16Span;
 use crate::rows::bare;
 use crate::{Mode, Options};
 
-const LINE_BREAK: &str = "\n";
-
 type LineMarks = Vec<Vec<Utf16Span>>;
 
 struct Token<'a> {
@@ -16,10 +14,6 @@ struct Token<'a> {
 }
 
 impl Token<'_> {
-    fn blank(&self) -> bool {
-        self.text.trim().is_empty()
-    }
-
     fn weight(&self) -> usize {
         self.text.chars().filter(|c| !c.is_whitespace()).count()
     }
@@ -88,10 +82,10 @@ fn spans(tokens: &[Token], changed: &[bool], lines: usize) -> LineMarks {
     }
     for (token, &is_changed) in tokens.iter().zip(changed) {
         let extends = matches!(run, Some((line, _, _)) if line == token.line);
-        if !is_changed || !extends {
+        if !extends || !is_changed {
             close(&mut run, &mut marks);
         }
-        if !is_changed || token.blank() {
+        if !is_changed {
             continue;
         }
         run = match run {
@@ -106,14 +100,6 @@ fn spans(tokens: &[Token], changed: &[bool], lines: usize) -> LineMarks {
 fn tokens<'a>(lines: &[&'a str], mode: Mode) -> Vec<Token<'a>> {
     let mut out = Vec::new();
     for (line, raw) in lines.iter().enumerate() {
-        if line > 0 {
-            out.push(Token {
-                text: LINE_BREAK,
-                line,
-                from: 0,
-                to: 0,
-            });
-        }
         let text = bare(raw);
         let mut utf16 = 0u32;
         let mut chars = text.char_indices().peekable();
@@ -131,12 +117,14 @@ fn tokens<'a>(lines: &[&'a str], mode: Mode) -> Vec<Token<'a>> {
             }
             let piece = &text[i..end];
             let width = piece.encode_utf16().count() as u32;
-            out.push(Token {
-                text: piece,
-                line,
-                from: utf16,
-                to: utf16 + width,
-            });
+            if class != Class::Space {
+                out.push(Token {
+                    text: piece,
+                    line,
+                    from: utf16,
+                    to: utf16 + width,
+                });
+            }
             utf16 += width;
         }
     }
@@ -154,9 +142,13 @@ fn class_of(c: char, mode: Mode) -> Class {
     if c.is_whitespace() {
         return Class::Space;
     }
-    match mode {
-        Mode::Prose => Class::Word,
-        Mode::Code if c.is_alphanumeric() || c == '_' || c == '$' => Class::Word,
-        Mode::Code => Class::Single,
+    let word = match mode {
+        Mode::Code => c.is_alphanumeric() || c == '_' || c == '$',
+        Mode::Prose => c.is_alphanumeric() || matches!(c, '\'' | '’' | '-'),
+    };
+    if word {
+        Class::Word
+    } else {
+        Class::Single
     }
 }
