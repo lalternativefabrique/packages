@@ -1,0 +1,16 @@
+[package]
+name = "textdiff"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+description = "Line and word diff of two texts, ready to display: rows, folds and the changed words of each line"
+license = "MIT"
+publish = false
+
+[dependencies]
+imara-diff = "0.2"
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+tiny_http = "0.12"
