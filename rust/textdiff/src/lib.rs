@@ -3,6 +3,7 @@ mod model;
 mod rows;
 
 pub use model::{FileDiff, Row, Utf16Span};
+pub use rows::starts_block;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Mode {

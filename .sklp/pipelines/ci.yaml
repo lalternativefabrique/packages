@@ -80,6 +80,8 @@ scopes:
     - "go/authz/**"
   webhooks:
     - "go/webhooks/**"
+  go-textdiff:
+    - "go/textdiff/**"
   pdftext:
     - "go/pdftext/**"
   docfacts:
@@ -360,6 +362,15 @@ steps:
     run: |
       cd go/redact
       go build ./...
+      go vet ./...
+      go test -count=1 ./...
+
+  - name: go-textdiff
+    scope: [go-textdiff]
+    tools: [go]
+    run: |
+      cd go/textdiff
+      test -z "$(gofmt -l .)"
       go vet ./...
       go test -count=1 ./...
 
