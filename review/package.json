@@ -1,7 +1,7 @@
 {
   "name": "@lalternative/review",
-  "version": "0.6.0",
-  "description": "Review a proposed rewrite passage by passage (accept, reject or rework each change, then apply the assembled text), or read a code change with syntax colours, line numbers, folded context, notes, a comment on any line and a side by side layout",
+  "version": "0.7.0",
+  "description": "Review a proposed rewrite passage by passage (accept, reject or rework each change, then apply the assembled text), or read a code change with syntax colours, line numbers, folded context, notes, a comment on any line, side by side or one whole side, from rows textdiff computed ahead",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

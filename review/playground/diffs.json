@@ -1,0 +1,986 @@
+{
+ "tsx": {
+  "compact": {
+   "added": 8,
+   "removed": 8,
+   "rows": [
+    {
+     "kind": "same",
+     "old": 1,
+     "new": 1,
+     "text": "import { useState } from \"react\";"
+    },
+    {
+     "kind": "same",
+     "old": 2,
+     "new": 2,
+     "text": "import { useTranslation } from \"react-i18next\";"
+    },
+    {
+     "kind": "added",
+     "new": 3,
+     "text": "import { ModelChooser } from \"./skill-model-chooser\";",
+     "marks": []
+    },
+    {
+     "kind": "same",
+     "old": 3,
+     "new": 4,
+     "text": ""
+    },
+    {
+     "kind": "same",
+     "old": 4,
+     "new": 5,
+     "text": "type Props = { value: string; models: Model[]; onChange: (id: string) => void };"
+    },
+    {
+     "kind": "same",
+     "old": 5,
+     "new": 6,
+     "text": ""
+    },
+    {
+     "kind": "same",
+     "old": 6,
+     "new": 7,
+     "text": "export function SkillModel({ value, models, onChange }: Props) {"
+    },
+    {
+     "kind": "same",
+     "old": 7,
+     "new": 8,
+     "text": "  const { t } = useTranslation();"
+    },
+    {
+     "kind": "removed",
+     "old": 8,
+     "text": "  const [options, setOptions] = useState<Model[]>([]);",
+     "marks": [
+      {
+       "from": 9,
+       "to": 16
+      },
+      {
+       "from": 18,
+       "to": 28
+      },
+      {
+       "from": 40,
+       "to": 49
+      },
+      {
+       "from": 50,
+       "to": 52
+      }
+     ]
+    },
+    {
+     "kind": "added",
+     "new": 9,
+     "text": "  const [choosing, setChoosing] = useState(false);",
+     "marks": [
+      {
+       "from": 9,
+       "to": 17
+      },
+      {
+       "from": 19,
+       "to": 30
+      },
+      {
+       "from": 43,
+       "to": 48
+      }
+     ]
+    },
+    {
+     "kind": "same",
+     "old": 9,
+     "new": 10,
+     "text": "  const current = models.find((m) => m.id === value);"
+    },
+    {
+     "kind": "same",
+     "old": 10,
+     "new": 11,
+     "text": "  return ("
+    },
+    {
+     "kind": "removed",
+     "old": 11,
+     "text": "    <select value={value} onChange={(e) => onChange(e.target.value)}>",
+     "marks": []
+    },
+    {
+     "kind": "removed",
+     "old": 12,
+     "text": "      {models.map((m) => (",
+     "marks": []
+    },
+    {
+     "kind": "removed",
+     "old": 13,
+     "text": "        <option key={m.id} value={m.id}>",
+     "marks": []
+    },
+    {
+     "kind": "removed",
+     "old": 14,
+     "text": "          {m.name}",
+     "marks": []
+    },
+    {
+     "kind": "removed",
+     "old": 15,
+     "text": "        </option>",
+     "marks": []
+    },
+    {
+     "kind": "removed",
+     "old": 16,
+     "text": "      ))}",
+     "marks": []
+    },
+    {
+     "kind": "removed",
+     "old": 17,
+     "text": "    </select>",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 12,
+     "text": "    <>",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 13,
+     "text": "      <button type=\"button\" onClick={() => setChoosing(true)}>",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 14,
+     "text": "        {current ? modelLabel(current) : t(\"skills.noModel\")}",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 15,
+     "text": "      </button>",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 16,
+     "text": "      {choosing && <ModelChooser models={models} onPick={onChange} onClose={() => setChoosing(false)} />}",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 17,
+     "text": "    </>",
+     "marks": []
+    },
+    {
+     "kind": "same",
+     "old": 18,
+     "new": 18,
+     "text": "  );"
+    },
+    {
+     "kind": "same",
+     "old": 19,
+     "new": 19,
+     "text": "}"
+    }
+   ]
+  },
+  "full": {
+   "added": 8,
+   "removed": 8,
+   "rows": [
+    {
+     "kind": "same",
+     "old": 1,
+     "new": 1,
+     "text": "import { useState } from \"react\";"
+    },
+    {
+     "kind": "same",
+     "old": 2,
+     "new": 2,
+     "text": "import { useTranslation } from \"react-i18next\";"
+    },
+    {
+     "kind": "added",
+     "new": 3,
+     "text": "import { ModelChooser } from \"./skill-model-chooser\";",
+     "marks": []
+    },
+    {
+     "kind": "same",
+     "old": 3,
+     "new": 4,
+     "text": ""
+    },
+    {
+     "kind": "same",
+     "old": 4,
+     "new": 5,
+     "text": "type Props = { value: string; models: Model[]; onChange: (id: string) => void };"
+    },
+    {
+     "kind": "same",
+     "old": 5,
+     "new": 6,
+     "text": ""
+    },
+    {
+     "kind": "same",
+     "old": 6,
+     "new": 7,
+     "text": "export function SkillModel({ value, models, onChange }: Props) {"
+    },
+    {
+     "kind": "same",
+     "old": 7,
+     "new": 8,
+     "text": "  const { t } = useTranslation();"
+    },
+    {
+     "kind": "removed",
+     "old": 8,
+     "text": "  const [options, setOptions] = useState<Model[]>([]);",
+     "marks": [
+      {
+       "from": 9,
+       "to": 16
+      },
+      {
+       "from": 18,
+       "to": 28
+      },
+      {
+       "from": 40,
+       "to": 49
+      },
+      {
+       "from": 50,
+       "to": 52
+      }
+     ]
+    },
+    {
+     "kind": "added",
+     "new": 9,
+     "text": "  const [choosing, setChoosing] = useState(false);",
+     "marks": [
+      {
+       "from": 9,
+       "to": 17
+      },
+      {
+       "from": 19,
+       "to": 30
+      },
+      {
+       "from": 43,
+       "to": 48
+      }
+     ]
+    },
+    {
+     "kind": "same",
+     "old": 9,
+     "new": 10,
+     "text": "  const current = models.find((m) => m.id === value);"
+    },
+    {
+     "kind": "same",
+     "old": 10,
+     "new": 11,
+     "text": "  return ("
+    },
+    {
+     "kind": "removed",
+     "old": 11,
+     "text": "    <select value={value} onChange={(e) => onChange(e.target.value)}>",
+     "marks": []
+    },
+    {
+     "kind": "removed",
+     "old": 12,
+     "text": "      {models.map((m) => (",
+     "marks": []
+    },
+    {
+     "kind": "removed",
+     "old": 13,
+     "text": "        <option key={m.id} value={m.id}>",
+     "marks": []
+    },
+    {
+     "kind": "removed",
+     "old": 14,
+     "text": "          {m.name}",
+     "marks": []
+    },
+    {
+     "kind": "removed",
+     "old": 15,
+     "text": "        </option>",
+     "marks": []
+    },
+    {
+     "kind": "removed",
+     "old": 16,
+     "text": "      ))}",
+     "marks": []
+    },
+    {
+     "kind": "removed",
+     "old": 17,
+     "text": "    </select>",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 12,
+     "text": "    <>",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 13,
+     "text": "      <button type=\"button\" onClick={() => setChoosing(true)}>",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 14,
+     "text": "        {current ? modelLabel(current) : t(\"skills.noModel\")}",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 15,
+     "text": "      </button>",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 16,
+     "text": "      {choosing && <ModelChooser models={models} onPick={onChange} onClose={() => setChoosing(false)} />}",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 17,
+     "text": "    </>",
+     "marks": []
+    },
+    {
+     "kind": "same",
+     "old": 18,
+     "new": 18,
+     "text": "  );"
+    },
+    {
+     "kind": "same",
+     "old": 19,
+     "new": 19,
+     "text": "}"
+    }
+   ]
+  }
+ },
+ "go": {
+  "compact": {
+   "added": 9,
+   "removed": 4,
+   "rows": [
+    {
+     "kind": "same",
+     "old": 1,
+     "new": 1,
+     "text": "package billing"
+    },
+    {
+     "kind": "same",
+     "old": 2,
+     "new": 2,
+     "text": ""
+    },
+    {
+     "kind": "removed",
+     "old": 3,
+     "text": "import \"fmt\"",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 3,
+     "text": "import (",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 4,
+     "text": "\t\"errors\"",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 5,
+     "text": "\t\"fmt\"",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 6,
+     "text": ")",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 7,
+     "text": "",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 8,
+     "text": "var ErrUnknownModel = errors.New(\"unknown model\")",
+     "marks": []
+    },
+    {
+     "kind": "same",
+     "old": 4,
+     "new": 9,
+     "text": ""
+    },
+    {
+     "kind": "same",
+     "old": 5,
+     "new": 10,
+     "text": "// Cost is what one call costs, in micros."
+    },
+    {
+     "kind": "same",
+     "old": 6,
+     "new": 11,
+     "text": "func Cost(model string, tokens int) (int64, error) {"
+    },
+    {
+     "kind": "removed",
+     "old": 7,
+     "text": "\tprice, ok := prices[model]",
+     "marks": [
+      {
+       "from": 14,
+       "to": 21
+      },
+      {
+       "from": 26,
+       "to": 27
+      }
+     ]
+    },
+    {
+     "kind": "added",
+     "new": 12,
+     "text": "\tprice, ok := catalog.Price(model)",
+     "marks": [
+      {
+       "from": 14,
+       "to": 28
+      },
+      {
+       "from": 33,
+       "to": 34
+      }
+     ]
+    },
+    {
+     "kind": "same",
+     "old": 8,
+     "new": 13,
+     "text": "\tif !ok {"
+    },
+    {
+     "kind": "removed",
+     "old": 9,
+     "text": "\t\treturn 0, fmt.Errorf(\"unknown model %q\", model)",
+     "marks": [
+      {
+       "from": 24,
+       "to": 37
+      }
+     ]
+    },
+    {
+     "kind": "added",
+     "new": 14,
+     "text": "\t\treturn 0, fmt.Errorf(\"%w: %q\", ErrUnknownModel, model)",
+     "marks": [
+      {
+       "from": 24,
+       "to": 27
+      },
+      {
+       "from": 33,
+       "to": 49
+      }
+     ]
+    },
+    {
+     "kind": "same",
+     "old": 10,
+     "new": 15,
+     "text": "\t}"
+    },
+    {
+     "kind": "removed",
+     "old": 11,
+     "text": "\treturn int64(tokens) * price / 1000, nil",
+     "marks": [
+      {
+       "from": 32,
+       "to": 36
+      }
+     ]
+    },
+    {
+     "kind": "added",
+     "new": 16,
+     "text": "\treturn int64(tokens) * price / 1_000_000, nil",
+     "marks": [
+      {
+       "from": 32,
+       "to": 41
+      }
+     ]
+    },
+    {
+     "kind": "same",
+     "old": 12,
+     "new": 17,
+     "text": "}"
+    }
+   ]
+  },
+  "full": {
+   "added": 9,
+   "removed": 4,
+   "rows": [
+    {
+     "kind": "same",
+     "old": 1,
+     "new": 1,
+     "text": "package billing"
+    },
+    {
+     "kind": "same",
+     "old": 2,
+     "new": 2,
+     "text": ""
+    },
+    {
+     "kind": "removed",
+     "old": 3,
+     "text": "import \"fmt\"",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 3,
+     "text": "import (",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 4,
+     "text": "\t\"errors\"",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 5,
+     "text": "\t\"fmt\"",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 6,
+     "text": ")",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 7,
+     "text": "",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 8,
+     "text": "var ErrUnknownModel = errors.New(\"unknown model\")",
+     "marks": []
+    },
+    {
+     "kind": "same",
+     "old": 4,
+     "new": 9,
+     "text": ""
+    },
+    {
+     "kind": "same",
+     "old": 5,
+     "new": 10,
+     "text": "// Cost is what one call costs, in micros."
+    },
+    {
+     "kind": "same",
+     "old": 6,
+     "new": 11,
+     "text": "func Cost(model string, tokens int) (int64, error) {"
+    },
+    {
+     "kind": "removed",
+     "old": 7,
+     "text": "\tprice, ok := prices[model]",
+     "marks": [
+      {
+       "from": 14,
+       "to": 21
+      },
+      {
+       "from": 26,
+       "to": 27
+      }
+     ]
+    },
+    {
+     "kind": "added",
+     "new": 12,
+     "text": "\tprice, ok := catalog.Price(model)",
+     "marks": [
+      {
+       "from": 14,
+       "to": 28
+      },
+      {
+       "from": 33,
+       "to": 34
+      }
+     ]
+    },
+    {
+     "kind": "same",
+     "old": 8,
+     "new": 13,
+     "text": "\tif !ok {"
+    },
+    {
+     "kind": "removed",
+     "old": 9,
+     "text": "\t\treturn 0, fmt.Errorf(\"unknown model %q\", model)",
+     "marks": [
+      {
+       "from": 24,
+       "to": 37
+      }
+     ]
+    },
+    {
+     "kind": "added",
+     "new": 14,
+     "text": "\t\treturn 0, fmt.Errorf(\"%w: %q\", ErrUnknownModel, model)",
+     "marks": [
+      {
+       "from": 24,
+       "to": 27
+      },
+      {
+       "from": 33,
+       "to": 49
+      }
+     ]
+    },
+    {
+     "kind": "same",
+     "old": 10,
+     "new": 15,
+     "text": "\t}"
+    },
+    {
+     "kind": "removed",
+     "old": 11,
+     "text": "\treturn int64(tokens) * price / 1000, nil",
+     "marks": [
+      {
+       "from": 32,
+       "to": 36
+      }
+     ]
+    },
+    {
+     "kind": "added",
+     "new": 16,
+     "text": "\treturn int64(tokens) * price / 1_000_000, nil",
+     "marks": [
+      {
+       "from": 32,
+       "to": 41
+      }
+     ]
+    },
+    {
+     "kind": "same",
+     "old": 12,
+     "new": 17,
+     "text": "}"
+    }
+   ]
+  }
+ },
+ "yaml": {
+  "compact": {
+   "added": 3,
+   "removed": 2,
+   "rows": [
+    {
+     "kind": "same",
+     "old": 1,
+     "new": 1,
+     "text": "services:"
+    },
+    {
+     "kind": "same",
+     "old": 2,
+     "new": 2,
+     "text": "  core:"
+    },
+    {
+     "kind": "same",
+     "old": 3,
+     "new": 3,
+     "text": "    command: go run ./apps/core"
+    },
+    {
+     "kind": "removed",
+     "old": 4,
+     "text": "    env_files: [.env]",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 4,
+     "text": "    env_files: [.env, .env.local]",
+     "marks": [
+      {
+       "from": 20,
+       "to": 32
+      }
+     ]
+    },
+    {
+     "kind": "same",
+     "old": 5,
+     "new": 5,
+     "text": "    port: 4100"
+    },
+    {
+     "kind": "added",
+     "new": 6,
+     "text": "    depends_on: [postgres, nats]",
+     "marks": []
+    },
+    {
+     "kind": "same",
+     "old": 6,
+     "new": 7,
+     "text": "  web:"
+    },
+    {
+     "kind": "removed",
+     "old": 7,
+     "text": "    command: pnpm dev",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 8,
+     "text": "    command: pnpm --dir apps/web dev",
+     "marks": [
+      {
+       "from": 18,
+       "to": 32
+      }
+     ]
+    },
+    {
+     "kind": "same",
+     "old": 8,
+     "new": 9,
+     "text": "    port: 5273"
+    }
+   ]
+  },
+  "full": {
+   "added": 3,
+   "removed": 2,
+   "rows": [
+    {
+     "kind": "same",
+     "old": 1,
+     "new": 1,
+     "text": "services:"
+    },
+    {
+     "kind": "same",
+     "old": 2,
+     "new": 2,
+     "text": "  core:"
+    },
+    {
+     "kind": "same",
+     "old": 3,
+     "new": 3,
+     "text": "    command: go run ./apps/core"
+    },
+    {
+     "kind": "removed",
+     "old": 4,
+     "text": "    env_files: [.env]",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 4,
+     "text": "    env_files: [.env, .env.local]",
+     "marks": [
+      {
+       "from": 20,
+       "to": 32
+      }
+     ]
+    },
+    {
+     "kind": "same",
+     "old": 5,
+     "new": 5,
+     "text": "    port: 4100"
+    },
+    {
+     "kind": "added",
+     "new": 6,
+     "text": "    depends_on: [postgres, nats]",
+     "marks": []
+    },
+    {
+     "kind": "same",
+     "old": 6,
+     "new": 7,
+     "text": "  web:"
+    },
+    {
+     "kind": "removed",
+     "old": 7,
+     "text": "    command: pnpm dev",
+     "marks": []
+    },
+    {
+     "kind": "added",
+     "new": 8,
+     "text": "    command: pnpm --dir apps/web dev",
+     "marks": [
+      {
+       "from": 18,
+       "to": 32
+      }
+     ]
+    },
+    {
+     "kind": "same",
+     "old": 8,
+     "new": 9,
+     "text": "    port: 5273"
+    }
+   ]
+  }
+ },
+ "plain": {
+  "compact": {
+   "added": 1,
+   "removed": 1,
+   "rows": [
+    {
+     "kind": "removed",
+     "old": 1,
+     "text": "Copyright 2025 l'alternative",
+     "marks": [
+      {
+       "from": 10,
+       "to": 14
+      }
+     ]
+    },
+    {
+     "kind": "added",
+     "new": 1,
+     "text": "Copyright 2026 l'alternative",
+     "marks": [
+      {
+       "from": 10,
+       "to": 14
+      }
+     ]
+    },
+    {
+     "kind": "same",
+     "old": 2,
+     "new": 2,
+     "text": "All rights reserved."
+    }
+   ]
+  },
+  "full": {
+   "added": 1,
+   "removed": 1,
+   "rows": [
+    {
+     "kind": "removed",
+     "old": 1,
+     "text": "Copyright 2025 l'alternative",
+     "marks": [
+      {
+       "from": 10,
+       "to": 14
+      }
+     ]
+    },
+    {
+     "kind": "added",
+     "new": 1,
+     "text": "Copyright 2026 l'alternative",
+     "marks": [
+      {
+       "from": 10,
+       "to": 14
+      }
+     ]
+    },
+    {
+     "kind": "same",
+     "old": 2,
+     "new": 2,
+     "text": "All rights reserved."
+    }
+   ]
+  }
+ }
+}

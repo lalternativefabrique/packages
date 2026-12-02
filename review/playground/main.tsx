@@ -1,19 +1,22 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ReviewChanges, ReviewCode } from "../src";
-import type { CodeComment } from "../src";
+import { ReviewChanges, ReviewCode, ReviewDiff } from "../src";
+import type { CodeComment, DiffLayout, FileDiff } from "../src";
+import diffs from "./diffs.json";
 import "../src/review.css";
 import "./styles.css";
 import { CODE, PROSE } from "./samples";
 
-type View = "code" | "changes";
+type View = "code" | "diff" | "changes";
+const DIFFS = diffs as unknown as Record<string, { compact: FileDiff; full: FileDiff }>;
 
 function Playground() {
   const [dark, setDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
   const [view, setView] = useState<View>("code");
   const [sample, setSample] = useState<keyof typeof CODE>("tsx");
   const [context, setContext] = useState(3);
-  const [layout, setLayout] = useState<"split" | "inline">("inline");
+  const [layout, setLayout] = useState<DiffLayout>("inline");
+  const [unfolded, setUnfolded] = useState(false);
   const [log, setLog] = useState<string[]>([]);
 
   useEffect(() => {
@@ -32,10 +35,11 @@ function Playground() {
           Vue
           <select value={view} onChange={(e) => setView(e.target.value as View)}>
             <option value="code">ReviewCode</option>
+            <option value="diff">ReviewDiff (textdiff)</option>
             <option value="changes">ReviewChanges</option>
           </select>
         </label>
-        {view === "code" ? (
+        {view !== "changes" ? (
           <>
             <label>
               Fichier
@@ -55,9 +59,15 @@ function Playground() {
         ) : null}
         <label>
           Disposition
-          <select value={layout} onChange={(e) => setLayout(e.target.value as "split" | "inline")}>
+          <select value={layout} onChange={(e) => setLayout(e.target.value as DiffLayout)}>
             <option value="inline">Une colonne</option>
             <option value="split">Côte à côte</option>
+            {view === "diff" ? (
+              <>
+                <option value="before">Avant</option>
+                <option value="after">Après</option>
+              </>
+            ) : null}
           </select>
         </label>
         <button type="button" onClick={() => setDark((d) => !d)}>
@@ -75,7 +85,23 @@ function Playground() {
               after={code.after}
               notes={code.notes}
               context={context}
+              layout={layout === "split" ? "split" : "inline"}
+              onComment={async (c: CodeComment) => {
+                await new Promise((r) => setTimeout(r, 300));
+                said(`comment line ${c.line}: ${c.text}`);
+              }}
+            />
+          </section>
+        ) : view === "diff" ? (
+          <section className="frame">
+            <h2>{code.path}</h2>
+            <ReviewDiff
+              key={sample}
+              path={code.path}
+              diff={unfolded || layout === "before" || layout === "after" ? DIFFS[sample].full : DIFFS[sample].compact}
+              notes={code.notes}
               layout={layout}
+              onUnfold={() => setUnfolded(true)}
               onComment={async (c: CodeComment) => {
                 await new Promise((r) => setTimeout(r, 300));
                 said(`comment line ${c.line}: ${c.text}`);
@@ -85,7 +111,7 @@ function Playground() {
         ) : (
           <ReviewChanges
             fields={[PROSE]}
-            layout={layout}
+            layout={layout === "split" ? "split" : "inline"}
             onRework={async (r) => {
               await new Promise((ok) => setTimeout(ok, 600));
               said(`rework ${r.changeId}: ${r.instruction}`);

@@ -464,3 +464,6 @@
 .light .lalt-review-tok {
   color: var(--lalt-review-tok-light, inherit);
 }
+.lalt-review-code-single {
+  grid-template-columns: minmax(0, 1fr);
+}
