@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>textdiff · playground</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b0b0c; --panel:#141416; --line:#232326; --ink:#e8e8ea; --soft:#8b8b92;
+    --del:#3a1517; --del-mark:#8a2a2e; --add:#0f2a1c; --add-mark:#1f6b43; --fold:#111114; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui, sans-serif; }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  h1 { font-size:15px; margin:0 12px 0 0; }
+  button, select, input[type=text] { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font:inherit; }
+  button { cursor:pointer; } button:hover { border-color:#3a3a40; }
+  button.on { background:#26262b; }
+  .inputs { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:12px 20px; }
+  textarea { width:100%; height:180px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px; font:12px/1.4 ui-monospace, monospace; resize:vertical; }
+  label { font-size:12px; color:var(--soft); display:block; margin-bottom:4px; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:0 20px 12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:13px; }
+  .card b { font-variant-numeric:tabular-nums; }
+  .card.bad { border-color:#5a2226; }
+  .muted { color:var(--soft); }
+  .diff { margin:0 20px 40px; border:1px solid var(--line); border-radius:10px; overflow:auto; }
+  table { border-collapse:collapse; width:100%; font:12.5px/1.6 ui-monospace, monospace; }
+  td { padding:0 8px; white-space:pre; vertical-align:top; }
+  .prose td:not(.n):not(.s) { white-space:pre-wrap; overflow-wrap:anywhere; }
+  td.n { color:var(--soft); text-align:right; width:1%; user-select:none; }
+  td.s { width:1%; color:var(--soft); user-select:none; }
+  tr.del td { background:var(--del); } tr.add td { background:var(--add); }
+  td.del { background:var(--del); } td.add { background:var(--add); }
+  mark.del { background:var(--del-mark); color:inherit; border-radius:2px; }
+  mark.add { background:var(--add-mark); color:inherit; border-radius:2px; }
+  tr.fold td { background:var(--fold); color:var(--soft); cursor:pointer; }
+  tr.fold:hover td { color:var(--ink); }
+  .split td.text { width:50%; }
+  .split td.gap { border-left:1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <h1>textdiff · playground</h1>
+  <button data-sample="big">Gros fichier (2 500 lignes, 1 changée)</button>
+  <button data-sample="youtube">youtube-page.content.ts</button>
+  <button data-sample="prose">Texte (prose)</button>
+  <button data-sample="paper">Article (PDF extrait)</button>
+  <span class="muted">|</span>
+  <input id="gitpath" type="text" size="48" placeholder="/chemin/absolu/vers/un/fichier (avant = git HEAD)">
+  <input id="gitbase" type="text" size="10" value="HEAD">
+  <button id="loadgit">Charger depuis git</button>
+</header>
+
+<div class="inputs">
+  <div><label>Avant</label><textarea id="before" spellcheck="false"></textarea></div>
+  <div><label>Après</label><textarea id="after" spellcheck="false"></textarea></div>
+</div>
+
+<header style="border:0;padding-top:0">
+  <label style="margin:0">Mode</label>
+  <select id="mode"><option value="code">Code</option><option value="prose">Prose</option></select>
+  <label style="margin:0">Contexte</label>
+  <select id="context"><option value="3">3 lignes</option><option value="10">10 lignes</option><option value="all">Tout</option></select>
+  <button id="inline" class="on">Une colonne</button>
+  <button id="split">Côte à côte</button>
+  <button id="before-only">Avant</button>
+  <button id="after-only">Après</button>
+</header>
+
+<div class="stats">
+  <div class="card" id="newstats">—</div>
+  <div class="card" id="oldstats">—</div>
+</div>
+<div class="diff" id="out"></div>
+
+<script>
+const $ = (id) => document.getElementById(id)
+let layout = 'inline'
+let last = null
+const expanded = new Set()
+
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
+
+function withMarks(text, marks, kind) {
+  if (!marks || marks.length === 0) return esc(text)
+  let out = '', at = 0
+  for (const m of marks) {
+    out += esc(text.slice(at, m.from)) + `<mark class="${kind}">${esc(text.slice(m.from, m.to))}</mark>`
+    at = m.to
+  }
+  return out + esc(text.slice(at))
+}
+
+function bareLines(text) {
+  return (text.match(/[^\n]*\n|[^\n]+/g) ?? []).map((l) => l.replace(/\r?\n$/, ''))
+}
+
+function units(text) {
+  if ($('mode').value === 'code') return bareLines(text)
+  return text.split(/\n\s*\n/).map((p) => p.split(/\s+/).filter(Boolean).join(' ')).filter(Boolean)
+}
+
+function expandFold(row) {
+  const after = units($('after').value)
+  return after.slice(row.new - 1, row.new - 1 + row.count).map((text, i) => ({
+    kind: 'same', old: row.old + i, new: row.new + i, text,
+  }))
+}
+
+function visibleRows(rows) {
+  return rows.flatMap((r) => (r.kind === 'fold' && expanded.has(r.old) ? expandFold(r) : [r]))
+}
+
+function foldRow(r, cols) {
+  return `<tr class="fold" data-fold="${r.old}"><td colspan="${cols}">⋯ ${r.count} lignes inchangées (cliquer pour déplier)</td></tr>`
+}
+
+function renderInline(rows) {
+  return '<table>' + rows.map((r) => {
+    if (r.kind === 'fold') return foldRow(r, 4)
+    if (r.kind === 'same') return `<tr><td class="n">${r.old}</td><td class="n">${r.new}</td><td class="s"> </td><td>${esc(r.text)}</td></tr>`
+    if (r.kind === 'removed') return `<tr class="del"><td class="n">${r.old}</td><td class="n"></td><td class="s">−</td><td>${withMarks(r.text, r.marks, 'del')}</td></tr>`
+    return `<tr class="add"><td class="n"></td><td class="n">${r.new}</td><td class="s">+</td><td>${withMarks(r.text, r.marks, 'add')}</td></tr>`
+  }).join('') + '</table>'
+}
+
+function renderSplit(rows) {
+  const out = []
+  for (let i = 0; i < rows.length;) {
+    const r = rows[i]
+    if (r.kind === 'fold') { out.push(foldRow(r, 4)); i++; continue }
+    if (r.kind === 'same') {
+      out.push(`<tr><td class="n">${r.old}</td><td class="text">${esc(r.text)}</td><td class="n gap">${r.new}</td><td class="text">${esc(r.text)}</td></tr>`)
+      i++; continue
+    }
+    const del = [], add = []
+    while (i < rows.length && rows[i].kind === 'removed') del.push(rows[i++])
+    while (i < rows.length && rows[i].kind === 'added') add.push(rows[i++])
+    for (let k = 0; k < Math.max(del.length, add.length); k++) {
+      const d = del[k], a = add[k]
+      out.push('<tr>' +
+        (d ? `<td class="n del">${d.old}</td><td class="text del">${withMarks(d.text, d.marks, 'del')}</td>` : '<td class="n"></td><td class="text"></td>') +
+        (a ? `<td class="n gap add">${a.new}</td><td class="text add">${withMarks(a.text, a.marks, 'add')}</td>` : '<td class="n gap"></td><td class="text"></td>') +
+        '</tr>')
+    }
+  }
+  return `<table class="split">${out.join('')}</table>`
+}
+
+function renderSide(rows, side) {
+  const own = side === 'before' ? 'removed' : 'added'
+  const kind = side === 'before' ? 'del' : 'add'
+  const number = (r) => (side === 'before' ? r.old : r.new)
+  return '<table>' + rows.filter((r) => r.kind === 'same' || r.kind === 'fold' || r.kind === own).map((r) => {
+    if (r.kind === 'fold') return foldRow(r, 2)
+    if (r.kind === 'same') return `<tr><td class="n">${number(r)}</td><td>${esc(r.text)}</td></tr>`
+    return `<tr class="${kind}"><td class="n">${number(r)}</td><td>${withMarks(r.text, r.marks, kind)}</td></tr>`
+  }).join('') + '</table>'
+}
+
+function render() {
+  if (!last) return
+  const rows = visibleRows(last.diff.rows)
+  const views = { inline: renderInline, split: renderSplit, before: (r) => renderSide(r, 'before'), after: (r) => renderSide(r, 'after') }
+  $('out').innerHTML = views[layout](rows)
+  $('out').classList.toggle('prose', $('mode').value === 'prose')
+}
+
+// The engine @lalternative/review 0.6.0 runs today, copied as is, to compare.
+function oldEngine(before, after) {
+  const MAX_CELLS = 4e6
+  const lines = (t) => t.match(/[^\n]*\n|[^\n]+/g) ?? []
+  const a = lines(before), b = lines(after)
+  const started = performance.now()
+  if (a.length * b.length > MAX_CELLS) {
+    return { ms: performance.now() - started, removed: a.length, added: b.length, gaveUp: true }
+  }
+  const width = b.length + 1
+  const lcs = new Uint32Array((a.length + 1) * width)
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      lcs[i * width + j] = a[i] === b[j] ? lcs[(i + 1) * width + j + 1] + 1 : Math.max(lcs[(i + 1) * width + j], lcs[i * width + j + 1])
+  let i = 0, j = 0, removed = 0, added = 0
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++ }
+    else if (lcs[(i + 1) * width + j] >= lcs[i * width + j + 1]) { removed++; i++ }
+    else { added++; j++ }
+  }
+  removed += a.length - i; added += b.length - j
+  return { ms: performance.now() - started, removed, added, gaveUp: false, cells: a.length * b.length }
+}
+
+let timer = null
+function schedule() { clearTimeout(timer); timer = setTimeout(run, 150) }
+
+async function run() {
+  const before = $('before').value, after = $('after').value
+  const context = $('context').value === 'all' ? null : Number($('context').value)
+  const started = performance.now()
+  const res = await fetch('/diff', {
+    method: 'POST',
+    body: JSON.stringify({ before, after, prose: $('mode').value === 'prose', context }),
+  })
+  if (!res.ok) { $('out').textContent = await res.text(); return }
+  last = await res.json()
+  const roundTrip = performance.now() - started
+  expanded.clear()
+  const d = last.diff
+  $('newstats').innerHTML = `<b>textdiff (Rust)</b> · <b>+${d.added} −${d.removed}</b> · calcul <b>${(last.micros / 1000).toFixed(2)} ms</b>` +
+    ` · aller-retour ${roundTrip.toFixed(1)} ms · ${d.rows.length} lignes à dessiner · JSON ${(last.bytes / 1024).toFixed(1)} Ko`
+  const old = oldEngine(before, after)
+  const card = $('oldstats')
+  card.classList.toggle('bad', old.gaveUp || old.removed !== d.removed)
+  card.innerHTML = `<b>Ancien moteur (review 0.6.0, JS)</b> · <b>+${old.added} −${old.removed}</b> · ${old.ms.toFixed(1)} ms` +
+    (old.gaveUp ? ' · <b>abandon : tout le fichier en rouge</b>' : ` · table de ${(old.cells / 1e6).toFixed(2)} M cases`)
+  render()
+}
+
+$('out').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr.fold')
+  if (!tr) return
+  expanded.add(Number(tr.dataset.fold))
+  render()
+})
+
+for (const id of ['before', 'after']) $(id).addEventListener('input', schedule)
+for (const id of ['mode', 'context']) $(id).addEventListener('change', run)
+const layoutButtons = { inline: 'inline', split: 'split', before: 'before-only', after: 'after-only' }
+for (const [name, id] of Object.entries(layoutButtons)) {
+  $(id).onclick = () => {
+    layout = name
+    for (const other of Object.values(layoutButtons)) $(other).classList.toggle('on', other === id)
+    render()
+  }
+}
+
+const samples = {
+  big() {
+    const before = Array.from({ length: 2500 }, (_, i) => `    let line_${i + 1} = compute(${i + 1});\n`).join('')
+    return { before, after: before.replace('let line_1200 = compute(1200);', 'let line_1200 = compute_twice(1200);'), mode: 'code' }
+  },
+  youtube() {
+    const head = '  // *before* the user navigates (SPA-style) into a /watch page. Otherwise\n  // arriving on a video via internal navigation never triggers our patches\n  // and no /api/timedtext request is ever captured.\n'
+    const tail = '  runAt: "document_start",\n  world: "MAIN",\n  main() {\n'
+    return {
+      before: head + '  matches: ["*://*.youtube.com/*"],\n' + tail,
+      after: head + '  matches: ["https://*.youtube.com/*"],\n' + tail,
+      mode: 'code',
+    }
+  },
+  paper() {
+    const intro = 'Abstract. We study how the dose of compound X changes\nthe growth of HeLa cells over 72 hours.\n\n'
+    const methods = '2. Methods\n\nCells were seeded at 10,000 cells per well and treated\nwith 0, 1, 5 or 10 µM of compound X. Growth was measured\nevery 12 hours by fluorescence.\n\n'
+    const results = (n, p) => `3. Results\n\nGrowth fell by ${n}% at 10 µM (p ${p}), while 1 µM had\nno measurable effect.\n\n`
+    const tail = '4. Discussion\n\nThese results suggest a dose threshold between\n1 and 5 µM, consistent with earlier reports.\n'
+    return {
+      before: intro + methods + results(42, '< 0.05') + tail,
+      after: intro.replace('changes\nthe', 'changes the') + methods.replace('every 12 hours', 'every 6 hours') + results(38, '< 0.01') + tail,
+      mode: 'prose',
+    }
+  },
+  prose() {
+    return {
+      before: 'Search everything you saved without leaving the page you are on.\nSave any YouTube video in one click.\nSynthiz writes the summary for you.\n',
+      after: 'Save any YouTube video, article or podcast in one click and search it from any tab.\nSynthiz writes the summary for you, in your language.\n',
+      mode: 'prose',
+    }
+  },
+}
+
+for (const btn of document.querySelectorAll('[data-sample]')) {
+  btn.onclick = () => {
+    const s = samples[btn.dataset.sample]()
+    $('before').value = s.before; $('after').value = s.after; $('mode').value = s.mode
+    run()
+  }
+}
+
+$('loadgit').onclick = async () => {
+  const q = new URLSearchParams({ path: $('gitpath').value, base: $('gitbase').value || 'HEAD' })
+  const res = await fetch('/git?' + q)
+  if (!res.ok) { $('out').textContent = await res.text(); return }
+  const { before, after } = await res.json()
+  $('before').value = before; $('after').value = after; $('mode').value = 'code'
+  run()
+}
+
+document.querySelector('[data-sample="big"]').click()
+</script>
+</body>
+</html>
