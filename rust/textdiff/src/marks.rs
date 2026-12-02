@@ -5,7 +5,6 @@ use crate::rows::bare;
 use crate::{Mode, Options};
 
 const LINE_BREAK: &str = "\n";
-const MIN_SHARED: f64 = 0.3;
 
 type LineMarks = Vec<Vec<Utf16Span>>;
 
@@ -45,7 +44,7 @@ pub fn of_change(removed: &[&str], added: &[&str], options: &Options) -> (LineMa
 
     let changed_old: Vec<bool> = (0..old.len() as u32).map(|i| diff.is_removed(i)).collect();
     let changed_new: Vec<bool> = (0..new.len() as u32).map(|i| diff.is_added(i)).collect();
-    if !similar_enough(&old, &changed_old, &new, &changed_new) {
+    if !similar_enough(&old, &changed_old, &new, &changed_new, options.mode) {
         return (Vec::new(), Vec::new());
     }
     (
@@ -59,7 +58,12 @@ fn similar_enough(
     changed_old: &[bool],
     new: &[Token],
     changed_new: &[bool],
+    mode: Mode,
 ) -> bool {
+    let min_shared = match mode {
+        Mode::Code => 0.3,
+        Mode::Prose => 0.15,
+    };
     let weigh = |tokens: &[Token], changed: &[bool], want: bool| -> usize {
         tokens
             .iter()
@@ -71,7 +75,7 @@ fn similar_enough(
     let shared = weigh(old, changed_old, false);
     let longest =
         (shared + weigh(old, changed_old, true)).max(shared + weigh(new, changed_new, true));
-    longest > 0 && shared as f64 / longest as f64 >= MIN_SHARED
+    longest > 0 && shared as f64 / longest as f64 >= min_shared
 }
 
 fn spans(tokens: &[Token], changed: &[bool], lines: usize) -> LineMarks {

@@ -281,3 +281,20 @@ fn prose_shows_a_changed_paragraph_with_its_changed_words() {
     );
     assert_eq!(marked(text, marks), vec!["growth"]);
 }
+
+#[test]
+fn a_rewritten_paragraph_still_marks_what_changed() {
+    let d = diff(
+        "Search everything you saved without leaving the page you are on.\nSave any YouTube video in one click.\nSynthiz writes the summary for you.\n",
+        "Save any YouTube video, article or podcast in one click and search it from any tab.\nSynthiz writes the summary for you, in your language.\n",
+        &prose(),
+    );
+    let Row::Added { text, marks, .. } = &d.rows[1] else {
+        panic!("{:?}", d.rows)
+    };
+    let changed = marked(text, marks);
+    assert!(!changed.is_empty());
+    assert!(changed
+        .iter()
+        .all(|m| !m.contains("Synthiz writes the summary")));
+}
