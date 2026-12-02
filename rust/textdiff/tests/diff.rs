@@ -311,3 +311,16 @@ fn changed_words_separated_by_spaces_form_one_mark() {
     };
     assert_eq!(marked(text, marks), vec!["were measured every hour"]);
 }
+
+#[test]
+fn prose_keeps_markdown_lists_headings_and_tables_apart() {
+    let before =
+        "# Rules\n- Keep its words\n  and its tone.\n- Invent no fact.\n1. First\n| a | b |\n";
+    let after = "# Rules\n- Keep its words\n  and its tone.\n- Invent no fact or figure.\n1. First\n| a | c |\n";
+    let options = Options {
+        mode: Mode::Prose,
+        ..Options::default()
+    };
+    let d = diff(before, after, &options);
+    assert_eq!((d.added, d.removed), (2, 2));
+}

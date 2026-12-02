@@ -109,21 +109,52 @@ fn spans_at(marks: &[Vec<Utf16Span>], line: usize) -> Vec<Utf16Span> {
 }
 
 /// In prose a unit is a paragraph: hard wraps inside it, as text extracted
-/// from a PDF carries, are not changes.
+/// from a PDF carries, are not changes. A blank line ends it, and a markdown
+/// list item, heading, quote or table row starts a new one.
 fn units(text: &str, mode: Mode) -> Vec<Cow<'_, str>> {
     match mode {
         Mode::Code => sources::lines(text).map(Cow::Borrowed).collect(),
-        Mode::Prose => text
-            .split("\n")
-            .collect::<Vec<_>>()
-            .split(|line| line.trim().is_empty())
-            .filter(|lines| !lines.is_empty())
-            .map(|lines| {
-                let words: Vec<&str> = lines.iter().flat_map(|l| l.split_whitespace()).collect();
-                Cow::Owned(words.join(" "))
-            })
-            .collect(),
+        Mode::Prose => {
+            let mut out = Vec::new();
+            let mut words: Vec<&str> = Vec::new();
+            for line in text.split('\n') {
+                if line.trim().is_empty() || starts_block(line) {
+                    if !words.is_empty() {
+                        out.push(Cow::Owned(words.join(" ")));
+                        words.clear();
+                    }
+                    if line.trim().is_empty() {
+                        continue;
+                    }
+                }
+                words.extend(line.split_whitespace());
+            }
+            if !words.is_empty() {
+                out.push(Cow::Owned(words.join(" ")));
+            }
+            out
+        }
     }
+}
+
+/// Whether a prose line starts a new unit: a markdown list item, heading, quote or table row.
+pub fn starts_block(line: &str) -> bool {
+    let l = line.trim_start();
+    if l.starts_with('|') || l.starts_with("> ") {
+        return true;
+    }
+    let mut chars = l.chars();
+    if let (Some(c), Some(next)) = (chars.next(), chars.next()) {
+        if "-*+".contains(c) && next.is_whitespace() {
+            return true;
+        }
+    }
+    let hashes = l.len() - l.trim_start_matches('#').len();
+    if (1..=6).contains(&hashes) && l[hashes..].starts_with(' ') {
+        return true;
+    }
+    let digits = l.len() - l.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    (1..=3).contains(&digits) && (l[digits..].starts_with(". ") || l[digits..].starts_with(") "))
 }
 
 pub(crate) fn bare(line: &str) -> &str {

@@ -15,18 +15,24 @@ pub fn units(text: &str, mode: Mode) -> Vec<String> {
             }
             lines
         }
-        Mode::Prose => text
-            .split('\n')
-            .collect::<Vec<_>>()
-            .split(|l| l.trim().is_empty())
-            .filter(|p| !p.is_empty())
-            .map(|p| {
-                p.iter()
-                    .flat_map(|l| l.split_whitespace())
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            })
-            .collect(),
+        Mode::Prose => {
+            let mut out = Vec::new();
+            let mut words: Vec<&str> = Vec::new();
+            for line in text.split('\n') {
+                let blank = line.trim().is_empty();
+                if (blank || textdiff::starts_block(line)) && !words.is_empty() {
+                    out.push(words.join(" "));
+                    words.clear();
+                }
+                if !blank {
+                    words.extend(line.split_whitespace());
+                }
+            }
+            if !words.is_empty() {
+                out.push(words.join(" "));
+            }
+            out
+        }
     }
 }
 
