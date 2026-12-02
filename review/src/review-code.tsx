@@ -83,12 +83,12 @@ function useSyntax(before: string, after: string, lang: string | null): Syntax |
   return syntax?.key === key ? syntax.value : null;
 }
 
-interface Piece extends Tok {
+export interface Piece extends Tok {
   marked: boolean;
 }
 
 /** One line of the file as shown: where it sits on each side and its coloured, marked runs. */
-interface Line {
+export interface Line {
   key: string;
   kind: "same" | "removed" | "added";
   old?: number;
@@ -320,7 +320,7 @@ function AddComment({ line, labels, ask }: { line: Line; labels: ReviewCodeLabel
   );
 }
 
-function InlineLine({ line, labels, ask }: { line: Line; labels: ReviewCodeLabels; ask?: (line: Line) => () => void }) {
+export function InlineLine({ line, labels, ask }: { line: Line; labels: ReviewCodeLabels; ask?: (line: Line) => () => void }) {
   return (
     <div className={`lalt-review-code-line${line.kind === "same" ? "" : ` lalt-review-code-${line.kind}`}`}>
       <span className="lalt-review-code-num">{line.old ?? ""}</span>
@@ -336,7 +336,7 @@ function InlineLine({ line, labels, ask }: { line: Line; labels: ReviewCodeLabel
   );
 }
 
-function Half({
+export function Half({
   line,
   side,
   labels,
@@ -362,7 +362,7 @@ function Half({
   );
 }
 
-function SplitRow({
+export function SplitRow({
   left,
   right,
   labels,
@@ -381,7 +381,7 @@ function SplitRow({
   );
 }
 
-function Thread({
+export function Thread({
   line,
   labels,
   asking,

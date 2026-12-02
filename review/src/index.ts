@@ -9,3 +9,6 @@ export type { Decision, Granularity, Part, Segment } from "./diff";
 export { defaultLabels } from "./labels";
 export type { ReviewLabels } from "./labels";
 export { languageOf } from "./syntax";
+export { ReviewDiff, diffItems, markedPieces } from "./review-diff";
+export type { DiffLayout, ReviewDiffProps } from "./review-diff";
+export type { DiffRow, FileDiff, Utf16Span } from "./file-diff";
