@@ -35,3 +35,35 @@ func TestSynthesisCachedNeedsItsKeyAndSheet(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestSynthesisReadyCarriesOnlyIds(t *testing.T) {
+	body, id, err := Encode(SynthesisReadyEvent{Meta: Meta{EventID: "ev-9", OccurredAt: at}, IdentityID: "idt-1", SynthesisID: "syn-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id != "ev-9" {
+		t.Fatalf("msg id = %q", id)
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(body, &raw); err != nil {
+		t.Fatal(err)
+	}
+	if len(raw) != 4 || raw["identity_id"] != "idt-1" || raw["synthesis_id"] != "syn-1" {
+		t.Fatalf("payload = %s", body)
+	}
+	got, err := Decode[SynthesisReadyEvent](body)
+	if err != nil || got.SynthesisID != "syn-1" {
+		t.Fatalf("Decode = %+v, %v", got, err)
+	}
+}
+
+func TestSynthesisReadyNeedsItsIds(t *testing.T) {
+	for _, e := range []SynthesisReadyEvent{
+		{Meta: Meta{EventID: "e", OccurredAt: at}, SynthesisID: "s"},
+		{Meta: Meta{EventID: "e", OccurredAt: at}, IdentityID: "i"},
+	} {
+		if _, _, err := Encode(e); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("Encode(%+v) = %v, want ErrInvalid", e, err)
+		}
+	}
+}

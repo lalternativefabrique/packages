@@ -9,6 +9,10 @@ import (
 // other's (Synthiz ADR-063, L'Alter ADR 0035).
 const SynthesisCached = "synthesis.cached"
 
+// SynthesisReady is published by Synthiz when a synthesis lands in a person's
+// mémoire.
+const SynthesisReady = "synthesis.ready"
+
 const (
 	Synthiz = "synthiz"
 	Lalter  = "lalter"
@@ -43,6 +47,27 @@ func (e SynthesisCachedEvent) Validate() error {
 	}
 	if len(e.Content) == 0 || len(e.Segments) == 0 {
 		return fmt.Errorf("%w: content and segments are required", ErrInvalid)
+	}
+	return nil
+}
+
+// SynthesisReadyEvent says one person has a new synthesis. It carries no
+// source, title or content: what a person watches is theirs, and every
+// consumer of the bus reads this. An app that serves the person reads the
+// synthesis from Synthiz with its own service key.
+type SynthesisReadyEvent struct {
+	Meta
+	// IdentityID is the Ory identity id, the sub of every token in the suite.
+	IdentityID  string `json:"identity_id"`
+	SynthesisID string `json:"synthesis_id"`
+}
+
+func (e SynthesisReadyEvent) Validate() error {
+	if err := e.validate(); err != nil {
+		return err
+	}
+	if e.IdentityID == "" || e.SynthesisID == "" {
+		return fmt.Errorf("%w: identity_id and synthesis_id are required", ErrInvalid)
 	}
 	return nil
 }
