@@ -18,6 +18,7 @@ go get github.com/lalternative/packages/go/busevents
 | `events.lungor.subscription.canceled` | Lungor, access stops at `effective_at` | `Subscription` |
 | `events.skalpai.analytics.daily` | Skalpai, unique visitors per product per UTC day | `DailyVisitors` |
 | `events.synthiz.synthesis.cached` | Synthiz, a sheet its engine wrote for a public source | `SynthesisCachedEvent` |
+| `events.synthiz.synthesis.ready` | Synthiz, a synthesis landed in a person's mémoire (ids only) | `SynthesisReadyEvent` |
 | `events.lalter.synthesis.cached` | L'Alter, a sheet its engine wrote for a public source | `SynthesisCachedEvent` |
 | `events.urbangate.account.deletion_requested` | urbangate (its ADR 0006) | `DeletionRequested` |
 
