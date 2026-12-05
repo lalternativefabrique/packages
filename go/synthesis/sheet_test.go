@@ -62,3 +62,10 @@ func TestSheetValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestSheetInputsCarryTheAuthor(t *testing.T) {
+	source := Source{Type: "youtube", Title: "T", Author: "ÉLUCID"}
+	if in := newSynthesizeSourceInput([]chunk{{Content: "court"}}, source, "fr"); in.Source.Author != "ÉLUCID" {
+		t.Fatalf("synthesize input source = %+v", in.Source)
+	}
+}

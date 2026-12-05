@@ -144,7 +144,7 @@ func (e *Engine) digestParts(ctx context.Context, chunks []chunk, source Source,
 	merge := MergeSourceDigestsInput{
 		Language: lang,
 		Targets:  newSheetTargets(computeSynthesisTargets(countWords(chunks))),
-		Source:   SheetSource{Type: source.Type, Title: source.Title},
+		Source:   sheetSource(source),
 	}
 	return merge, digests, nil
 }

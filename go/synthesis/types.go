@@ -8,10 +8,11 @@ package synthesis
 const EngineVersion = "1"
 
 type Source struct {
-	ID    string
-	Type  string
-	URL   string
-	Title string
+	ID     string
+	Type   string
+	URL    string
+	Title  string
+	Author string
 }
 
 // Segment is a run of the source's text; Start and End are seconds for a
