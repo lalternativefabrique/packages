@@ -3,7 +3,7 @@ package synthesis
 import (
 	"errors"
 	"fmt"
-
+	"strings"
 )
 
 const synthesisSheetRules = `# Editorial voice
@@ -132,6 +132,49 @@ func newSynthesizeSourceInput(chunks []chunk, source Source, language string) Sy
 
 func isTimecoded(source Source) bool {
 	return source.Type == "youtube" || source.Type == "podcast"
+}
+
+// ErrDegenerateSheet is a sheet the model wrote by copying: the same text in
+// several points, or one point citing most of the source. It is not permanent:
+// the same input usually gets a sound sheet on another run.
+var ErrDegenerateSheet = errors.New("sheet: degenerate, the model copied instead of synthesizing")
+
+const (
+	widestCitationShare = 0.5
+	fewChunks           = 10
+)
+
+func (s SynthesisSheet) degenerate(chunkCount int) error {
+	seen := map[string]bool{}
+	texts := make([]string, 0, len(s.Concepts)+len(s.Development))
+	for _, c := range s.Concepts {
+		texts = append(texts, c.Text)
+	}
+	for _, d := range s.Development {
+		texts = append(texts, d.Content)
+	}
+	for _, text := range texts {
+		key := strings.Join(strings.Fields(strings.ToLower(text)), " ")
+		if seen[key] {
+			return fmt.Errorf("%w: a text is repeated", ErrDegenerateSheet)
+		}
+		seen[key] = true
+	}
+	if chunkCount < fewChunks {
+		return nil
+	}
+	widest := int(float64(chunkCount) * widestCitationShare)
+	for i, c := range s.Concepts {
+		if len(c.ChunkRefs) > widest {
+			return fmt.Errorf("%w: concept %d cites %d of %d chunks", ErrDegenerateSheet, i, len(c.ChunkRefs), chunkCount)
+		}
+	}
+	for i, d := range s.Development {
+		if len(d.ChunkRefs) > widest {
+			return fmt.Errorf("%w: development %d cites %d of %d chunks", ErrDegenerateSheet, i, len(d.ChunkRefs), chunkCount)
+		}
+	}
+	return nil
 }
 
 func (s SynthesisSheet) Validate() error {

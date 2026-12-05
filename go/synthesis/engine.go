@@ -17,6 +17,7 @@ const (
 	maxOutputTokens         = 4096
 	systemPromptTokenBudget = 2000
 	maxReduceDepth          = 4
+	sheetAttempts           = 2
 )
 
 var ErrNoSegments = errors.New("synthesis: no segments")
@@ -93,23 +94,36 @@ func (e *Engine) Synthesize(ctx context.Context, source Source, segments []Segme
 	}
 	chunks := groupSegments(segments)
 
+	write := func() (SynthesisSheet, error) {
+		return run(ctx, e, SynthesizeSource, newSynthesizeSourceInput(chunks, source, language))
+	}
+	if estimateTokens(chunks) > e.budget {
+		merge, digests, err := e.digestParts(ctx, chunks, source, language)
+		if err != nil {
+			return Content{}, err
+		}
+		write = func() (SynthesisSheet, error) { return e.mergeDigests(ctx, merge, digests, 0) }
+	}
+
 	var sheet SynthesisSheet
-	var err error
-	if estimateTokens(chunks) <= e.budget {
-		sheet, err = run(ctx, e, SynthesizeSource, newSynthesizeSourceInput(chunks, source, language))
-	} else {
-		sheet, err = e.synthesizeLong(ctx, chunks, source, language)
+	for attempt := 0; attempt < sheetAttempts; attempt++ {
+		var err error
+		if sheet, err = write(); err != nil {
+			return Content{}, err
+		}
+		if err = sheet.Validate(); err != nil {
+			return Content{}, err
+		}
+		if err = sheet.degenerate(len(chunks)); err == nil {
+			return sheet.content(chunks, source), nil
+		} else if attempt == sheetAttempts-1 {
+			return Content{}, err
+		}
 	}
-	if err != nil {
-		return Content{}, err
-	}
-	if err := sheet.Validate(); err != nil {
-		return Content{}, err
-	}
-	return sheet.content(chunks, source), nil
+	return Content{}, ErrDegenerateSheet
 }
 
-func (e *Engine) synthesizeLong(ctx context.Context, chunks []chunk, source Source, language string) (SynthesisSheet, error) {
+func (e *Engine) digestParts(ctx context.Context, chunks []chunk, source Source, language string) (MergeSourceDigestsInput, []string, error) {
 	batches := partitionChunks(chunks, e.budget)
 	lang := sheetLanguage(language)
 	timecoded := isTimecoded(source)
@@ -121,7 +135,7 @@ func (e *Engine) synthesizeLong(ctx context.Context, chunks []chunk, source Sour
 			Chunks:   sourceChunks(batch, timecoded, offset),
 		})
 		if err != nil {
-			return SynthesisSheet{}, fmt.Errorf("digest part %d/%d: %w", i+1, len(batches), err)
+			return MergeSourceDigestsInput{}, nil, fmt.Errorf("digest part %d/%d: %w", i+1, len(batches), err)
 		}
 		digests = append(digests, digest)
 		offset += len(batch)
@@ -132,7 +146,7 @@ func (e *Engine) synthesizeLong(ctx context.Context, chunks []chunk, source Sour
 		Targets:  newSheetTargets(computeSynthesisTargets(countWords(chunks))),
 		Source:   SheetSource{Type: source.Type, Title: source.Title},
 	}
-	return e.mergeDigests(ctx, merge, digests, 0)
+	return merge, digests, nil
 }
 
 // mergeDigests folds digests too large for one call pairwise into partial
