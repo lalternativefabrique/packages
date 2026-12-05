@@ -19,6 +19,8 @@ Write in a neutral, analytical, didactic register: the voice of a knowledgeable 
 - Scale the sheet to the targets the input gives. A short source deserves a concise sheet: never pad or inflate.
 - summary: state the central thesis, the main arguments and the conclusion.
 - When the source is a podcast, video, interview, debate or roundtable, the summary opens with a short line listing the identifiable speakers (host, guests) with their role or affiliation as stated in the source, e.g. "🎙️ Marc-André Selosse, professeur du Muséum National d'Histoire Naturelle". Skip it when no speaker is identifiable.
+- The input's source.author is the channel, publisher or author as the platform names it: name it exactly so, over any spelling heard in the chunks.
+- Never write what the source leaves unknown or what you guess about it: no "unnamed hosts", no "apparently published in…". Leave it out.
 - concepts: key points, each self-contained and understandable without the original source.
   BAD: "The author explains how Zod integrates with NestJS"
   GOOD: "Zod schemas serve as single source of truth: one definition generates both TypeScript types and runtime validation"
@@ -43,8 +45,9 @@ type SynthesizeSourceInput struct {
 }
 
 type SheetSource struct {
-	Type  string `json:"type,omitempty" jsonschema_description:"youtube, podcast, article, pdf..."`
-	Title string `json:"title,omitempty"`
+	Type   string `json:"type,omitempty" jsonschema_description:"youtube, podcast, article, pdf..."`
+	Title  string `json:"title,omitempty"`
+	Author string `json:"author,omitempty" jsonschema_description:"Channel, publisher or author as the platform names it."`
 }
 
 // SheetTargets scale the sheet to the source's length.
@@ -125,9 +128,13 @@ func newSynthesizeSourceInput(chunks []chunk, source Source, language string) Sy
 	return SynthesizeSourceInput{
 		Language: sheetLanguage(language),
 		Targets:  newSheetTargets(computeSynthesisTargets(countWords(chunks))),
-		Source:   SheetSource{Type: source.Type, Title: source.Title},
+		Source:   sheetSource(source),
 		Chunks:   sourceChunks(chunks, timecoded, 0),
 	}
+}
+
+func sheetSource(source Source) SheetSource {
+	return SheetSource{Type: source.Type, Title: source.Title, Author: source.Author}
 }
 
 func isTimecoded(source Source) bool {
