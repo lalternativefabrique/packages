@@ -102,6 +102,9 @@ func Read(data []byte) (doc *Document, err error) {
 		width, height := mediaBox(page.V)
 		if !page.V.IsNull() {
 			for _, t := range page.Content().Text {
+				if invisible(t.S, t.W) {
+					continue
+				}
 				glyphs = append(glyphs, glyph{text: t.S, x: t.X, y: t.Y, w: t.W, size: t.FontSize})
 			}
 		}
@@ -115,6 +118,13 @@ func Read(data []byte) (doc *Document, err error) {
 		return doc, ErrNoText
 	}
 	return doc, nil
+}
+
+// invisible tells a glyph the parser could not map to text and that takes no
+// room on the page, the markers Word sprinkles through its exports: read as
+// U+FFFD, they would break words apart (« enfa\ufffdnts »).
+func invisible(text string, width float64) bool {
+	return text == "\ufffd" && width == 0
 }
 
 // mediaBox reads the page's box, inherited from its page tree when the page
