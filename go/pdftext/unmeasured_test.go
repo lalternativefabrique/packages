@@ -15,3 +15,12 @@ func TestAStringWhoseGlyphsDriftAboutItsOriginReadsInDrawingOrder(t *testing.T) 
 		t.Fatalf("lines = %+v", lines)
 	}
 }
+
+func TestAnUnmappedGlyphThatTakesNoRoomIsNotText(t *testing.T) {
+	if !invisible("\ufffd", 0) {
+		t.Error("a zero-width unmapped glyph must be dropped")
+	}
+	if invisible("\ufffd", 4.2) || invisible("e", 0) {
+		t.Error("a glyph with a width, or a mapped one, is text")
+	}
+}
