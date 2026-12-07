@@ -137,9 +137,10 @@ type glyph struct {
 }
 
 const (
-	lineTolerance = 0.35
-	wordGap       = 0.18
-	overstrike    = 0.05
+	lineTolerance   = 0.35
+	wordGap         = 0.18
+	overstrike      = 0.05
+	unmeasuredDrift = 0.25
 )
 
 // assemble groups glyphs into lines by baseline and lines into words by the
@@ -207,23 +208,52 @@ func assemble(page int, raw []glyph) []Line {
 	return lines
 }
 
-// advanceUnmeasured spreads the glyphs of a font that publishes no widths,
-// such as the standard Helvetica: the parser then reports every glyph of a
-// string at the string's origin, and "3000" would read as overlapping zeros.
-// Glyphs come in drawing order, so a glyph at the very origin of the one
-// before it continues that string.
+// advanceUnmeasured spreads the glyphs a font gives no widths for, such as
+// the standard Helvetica's, or that the parser loses track of after an
+// unmapped glyph: it then reports every glyph of the string at, or a hair
+// around, the string's origin, and sorting them by x would scramble
+// "milliards" into "s ud dlio". Glyphs come in drawing order, so a run of
+// unmeasured glyphs about one origin continues that string; it is spread at
+// half an em per glyph, or tighter when the next glyph drawn on the line sits
+// closer, so the run stays before it.
 func advanceUnmeasured(glyphs []glyph) []glyph {
-	var originX, nextX float64
-	for i := range glyphs {
-		g := &glyphs[i]
-		if i > 0 && g.w == 0 && g.x == originX && g.y == glyphs[i-1].y {
-			g.x = nextX
-		} else {
-			originX = g.x
+	for s := 0; s < len(glyphs); {
+		origin := glyphs[s]
+		e := s + 1
+		if origin.w == 0 {
+			for e < len(glyphs) && glyphs[e].w == 0 && glyphs[e].y == origin.y &&
+				math.Abs(glyphs[e].x-glyphs[e-1].x) <= unmeasuredDrift*math.Max(origin.size, glyphs[e].size) &&
+				(glyphs[e].x == glyphs[e-1].x || !redraws(glyphs[s:e], glyphs[e:])) {
+				e++
+			}
 		}
-		nextX = g.x + width(*g)
+		if n := e - s; n > 1 {
+			step := 0.5 * origin.size
+			if e < len(glyphs) && glyphs[e].y == origin.y && glyphs[e].x-origin.x > unmeasuredDrift*origin.size {
+				step = math.Min(step, (glyphs[e].x-origin.x)/float64(n))
+			}
+			for k := s; k < e; k++ {
+				glyphs[k].x = origin.x + float64(k-s)*step
+				glyphs[k].w = step
+			}
+		}
+		s = e
 	}
 	return glyphs
+}
+
+// redraws tells a string drawn again a hair to the side, the way some
+// generators fake bold, from the same string going on.
+func redraws(run, next []glyph) bool {
+	if len(next) < len(run) {
+		return false
+	}
+	for i, g := range run {
+		if next[i].text != g.text {
+			return false
+		}
+	}
+	return true
 }
 
 // dropOverstrikes removes a glyph drawn again at the same place, the way some
