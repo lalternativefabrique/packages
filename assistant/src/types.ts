@@ -331,6 +331,8 @@ export interface AssistantPanelProps {
   composerOptions?: AssistantComposerOption[];
   composerOverlay?: ReactNode;
   transcribe?: AssistantTranscribe;
+  /** Space in an empty field starts the microphone; Space again sends what was said. */
+  spaceDictates?: boolean;
   dictationLanguage?: string;
   onComposerEscape?: () => boolean;
   commands?: { name: string; description?: string; prefill?: boolean }[];
