@@ -214,7 +214,7 @@ export function createDevAuth(config: DevAuthConfig): UrbangateAuth {
     return s ? { token: await sign(s.user, TOKEN_MAX_AGE) } : null;
   }
 
-  // No Hydra here to issue a token for nakoda-support or messag.
+  // No Hydra here to issue a token for nakoda-support or messag-support.
   async function helpWidgetToken(): Promise<null> {
     return null;
   }

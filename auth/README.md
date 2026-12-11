@@ -297,8 +297,10 @@ The help widget (`@lalternative/skalpai-feedback-widget`) sends a Bearer token
 to nakoda's `/v1/help/{app}/escalate` and to messag's room API. Neither takes
 the product's own token: `auth.helpWidgetToken(headers)` runs the same exchange
 as the session's, from the same session and the same `-admin` client, and asks
-Hydra for the audiences `nakoda-support messag` — never the host product.
-urbangate allows both on every `<product>-admin` client (ADR 0021).
+Hydra for the audiences `nakoda-support messag-support` — never the host
+product. urbangate allows both on every `<product>-admin` client (ADR 0021);
+messag reads a `messag-support` token only in the support room its person is
+in (messag ADR 0030).
 
 Serve it from a route of the product's web, behind its own session, and hand
 it to the widget's `getHelpToken`:

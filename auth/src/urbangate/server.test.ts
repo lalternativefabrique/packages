@@ -255,7 +255,7 @@ test("accessToken exchanges when the cookie is missing or stale, and keeps a fre
   assert.equal(await a.accessToken(new Headers()), null);
 });
 
-test("helpWidgetToken is null signed out, and a session yields the token for nakoda-support and messag", async () => {
+test("helpWidgetToken is null signed out, and a session yields the token for nakoda-support and messag-support", async () => {
   resetProvisioningTokenCache();
   const audiences: Array<string | null> = [];
   const fresh = await jwt({
@@ -283,7 +283,7 @@ test("helpWidgetToken is null signed out, and a session yields the token for nak
   );
   assert.equal(got?.token, fresh);
   assert.ok(got && got.expiresAt >= before + 900_000);
-  assert.deepEqual(audiences, ["nakoda-support messag"]);
+  assert.deepEqual(audiences, ["nakoda-support messag-support"]);
 });
 
 test("helpWidgetToken is null when urbangate refuses the session, and throws while it is unavailable", async () => {

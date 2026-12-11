@@ -6,9 +6,9 @@ Framework-agnostic feedback and help widget (Web Component).
 
 The help tab sends the token `getHelpToken` returns as a Bearer to nakoda's
 `/v1/help/{app}/escalate` and to messag's room API. It must return the token
-minted for the widget (audiences `nakoda-support` and `messag`), **never the
-host's session token**: the session's token is for the host's own core, and
-nakoda refuses any other audience.
+minted for the widget (audiences `nakoda-support` and `messag-support`),
+**never the host's session token**: the session's token is for the host's own
+core, and nakoda refuses any other audience.
 
 With `@lalternative/auth`, the host serves that token from a route of its web,
 behind its session, with `auth.helpWidgetToken(headers)` (see the auth

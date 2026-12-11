@@ -207,7 +207,8 @@ export interface UrbangateAuth {
   accessToken(headers: Headers): Promise<AccessToken | null>;
   /**
    * The token for the help widget's `getHelpToken` (audiences `nakoda-support`
-   * and `messag`, never this product), exchanged from the person's session.
+   * and `messag-support`, never this product), exchanged from the person's
+   * session.
    * Null when signed out, on a console sign-in (no session), and in the dev
    * stand-in, which has no Hydra to issue it. Never the session's token:
    * serve it from a route of the web, behind the session, and nowhere else.

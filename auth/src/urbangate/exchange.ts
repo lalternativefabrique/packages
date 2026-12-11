@@ -37,9 +37,11 @@ export function exchangeRefusalOf(error: unknown): ExchangeRefusal {
 const JWT_BEARER = "urn:ietf:params:oauth:grant-type:jwt-bearer";
 const EXCHANGE_SCOPE = "urbangate:sessions:exchange";
 const REFRESH_MARGIN_MS = 60_000;
-// What the help widget's token is for: nakoda's support routes and messag's
-// room API. Never the host product: that token would be its session's.
-const HELP_WIDGET_AUDIENCE = "nakoda-support messag";
+// What the help widget's token is for: nakoda's support routes and the
+// support room on messag's chat, which takes messag-support for nothing else
+// (messag ADR 0030). Never the host product: that token would be its
+// session's.
+const HELP_WIDGET_AUDIENCE = "nakoda-support messag-support";
 
 // Hydra answers a wrong client id or secret with invalid_client, as a 401
 // or, for client_secret_post, sometimes a 400.
@@ -81,7 +83,7 @@ export class Exchange {
   /**
    * The token the help widget sends to nakoda and messag (its
    * `getHelpToken`): the same exchange as the session's, asked for the
-   * audiences `nakoda-support` and `messag` and not the host product. It
+   * audiences `nakoda-support` and `messag-support` and not the host product. It
    * reaches neither the product's core nor its admin routes; serve it to the
    * page apart from the session token, which the page never holds.
    */

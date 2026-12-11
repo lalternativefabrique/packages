@@ -76,7 +76,7 @@ test("an exchange takes three calls and yields the person's token", async () => 
   );
 });
 
-test("the help widget's token asks for nakoda-support and messag, never the product", async () => {
+test("the help widget's token asks for nakoda-support and messag-support, never the product", async () => {
   const audiences: Array<string | null> = [];
   const { fetchImpl } = stub({
     "/oauth2/token:client_credentials": () =>
@@ -99,7 +99,7 @@ test("the help widget's token asks for nakoda-support and messag, never the prod
   const outcome = await exchange.helpWidgetToken("ory_st");
   assert.equal(outcome.status, "ok");
   await exchange.exchange("ory_st");
-  assert.deepEqual(audiences, ["nakoda-support messag", "tornad"]);
+  assert.deepEqual(audiences, ["nakoda-support messag-support", "tornad"]);
 });
 
 test("the help widget's token maps an urbangate refusal like the session's", async () => {
