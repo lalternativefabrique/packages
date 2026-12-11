@@ -214,6 +214,11 @@ export function createDevAuth(config: DevAuthConfig): UrbangateAuth {
     return s ? { token: await sign(s.user, TOKEN_MAX_AGE) } : null;
   }
 
+  // No Hydra here to issue a token for nakoda-support or messag.
+  async function helpWidgetToken(): Promise<null> {
+    return null;
+  }
+
   async function body(request: Request): Promise<Record<string, unknown>> {
     const raw = await request.json().catch(() => null);
     return raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
@@ -412,6 +417,7 @@ export function createDevAuth(config: DevAuthConfig): UrbangateAuth {
     handler,
     getSession,
     accessToken,
+    helpWidgetToken,
     coreProxy,
     coreFetch,
     requireSession: (headers) => guard(headers, false),

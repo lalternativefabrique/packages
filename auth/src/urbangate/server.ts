@@ -173,6 +173,12 @@ export interface AccessToken {
   setCookies?: Array<string>;
 }
 
+/** The help widget's token and the moment it ends, in epoch milliseconds. */
+export interface HelpWidgetToken {
+  token: string;
+  expiresAt: number;
+}
+
 interface HeldToken extends AccessToken {
   identityId: string;
   roles: Array<string>;
@@ -199,6 +205,14 @@ export interface UrbangateAuth {
   handler(request: Request): Promise<Response>;
   getSession(headers: Headers): Promise<UrbangateSession | null>;
   accessToken(headers: Headers): Promise<AccessToken | null>;
+  /**
+   * The token for the help widget's `getHelpToken` (audiences `nakoda-support`
+   * and `messag`, never this product), exchanged from the person's session.
+   * Null when signed out, on a console sign-in (no session), and in the dev
+   * stand-in, which has no Hydra to issue it. Never the session's token:
+   * serve it from a route of the web, behind the session, and nowhere else.
+   */
+  helpWidgetToken(headers: Headers): Promise<HelpWidgetToken | null>;
   coreProxy(
     options?: UrbangateCoreProxyOptions,
   ): (request: Request) => Promise<Response>;
@@ -449,6 +463,30 @@ export function createUrbangateAuth(
       ...(t.setCookie
         ? { setCookie: t.setCookie, setCookies: t.setCookies }
         : {}),
+    };
+  }
+
+  async function helpWidgetToken(
+    headers: Headers,
+  ): Promise<HelpWidgetToken | null> {
+    const sessionToken = readCookie(headers, names.session);
+    if (!sessionToken) return null;
+    const outcome = await exchange.helpWidgetToken(sessionToken);
+    if (outcome.status === "session_gone" || outcome.status === "refused")
+      return null;
+    if (outcome.status === "misconfigured") {
+      console.error(
+        `[auth] urbangate refused ${product}'s client credential (${outcome.reason}): the secret in this app's store no longer matches Hydra`,
+      );
+      throw new AuthMisconfigured(outcome.reason);
+    }
+    if (outcome.status === "unavailable") {
+      console.warn(`[auth] help widget token unavailable: ${outcome.reason}`);
+      throw outage();
+    }
+    return {
+      token: outcome.token.accessToken,
+      expiresAt: outcome.token.expiresAt,
     };
   }
 
@@ -1930,6 +1968,7 @@ export function createUrbangateAuth(
     handler,
     getSession,
     accessToken,
+    helpWidgetToken,
     coreProxy,
     coreFetch,
     requireSession: (headers: Headers) => guard(headers, false),

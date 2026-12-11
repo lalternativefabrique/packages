@@ -37,6 +37,9 @@ export function exchangeRefusalOf(error: unknown): ExchangeRefusal {
 const JWT_BEARER = "urn:ietf:params:oauth:grant-type:jwt-bearer";
 const EXCHANGE_SCOPE = "urbangate:sessions:exchange";
 const REFRESH_MARGIN_MS = 60_000;
+// What the help widget's token is for: nakoda's support routes and messag's
+// room API. Never the host product: that token would be its session's.
+const HELP_WIDGET_AUDIENCE = "nakoda-support messag";
 
 // Hydra answers a wrong client id or secret with invalid_client, as a 401
 // or, for client_secret_post, sometimes a 400.
@@ -75,7 +78,21 @@ export class Exchange {
     return !token || token.expiresAt - now < REFRESH_MARGIN_MS;
   }
 
-  async exchange(sessionToken: string): Promise<ExchangeOutcome> {
+  /**
+   * The token the help widget sends to nakoda and messag (its
+   * `getHelpToken`): the same exchange as the session's, asked for the
+   * audiences `nakoda-support` and `messag` and not the host product. It
+   * reaches neither the product's core nor its admin routes; serve it to the
+   * page apart from the session token, which the page never holds.
+   */
+  helpWidgetToken(sessionToken: string): Promise<ExchangeOutcome> {
+    return this.exchange(sessionToken, HELP_WIDGET_AUDIENCE);
+  }
+
+  async exchange(
+    sessionToken: string,
+    audience: string = this.config.product,
+  ): Promise<ExchangeOutcome> {
     const machine = await this.machineToken();
     if (machine === "refused")
       return { status: "misconfigured", reason: "provisioner_refused" };
@@ -116,20 +133,23 @@ export class Exchange {
       identity_id: string;
       roles: Array<string>;
     };
-    return this.hydraToken(answer);
+    return this.hydraToken(answer, audience);
   }
 
-  private async hydraToken(answer: {
-    assertion: string;
-    identity_id: string;
-    roles: Array<string>;
-  }): Promise<ExchangeOutcome> {
+  private async hydraToken(
+    answer: {
+      assertion: string;
+      identity_id: string;
+      roles: Array<string>;
+    },
+    audience: string,
+  ): Promise<ExchangeOutcome> {
     // An -admin client authenticates with client_secret_post, unlike the
     // provisioner: Hydra refuses its credentials in a Basic header.
     const form = new URLSearchParams({
       grant_type: JWT_BEARER,
       assertion: answer.assertion,
-      audience: this.config.product,
+      audience,
       client_id: this.config.admin.clientId,
       client_secret: this.config.admin.clientSecret,
     });
