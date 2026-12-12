@@ -291,6 +291,41 @@ back to the password form; an unknown address is signed up by the same code.
 `onSuccess`. A wrong code stays on the step; `flow_expired` goes back to the
 first step. The copy is overridable through the `secondFactor*` labels.
 
+### A token for the help widget (2.20)
+
+The help widget (`@lalternative/skalpai-feedback-widget`) sends a Bearer token
+to nakoda's `/v1/help/{app}/escalate` and to messag's room API. Neither takes
+the product's own token: `auth.helpWidgetToken(headers)` runs the same exchange
+as the session's, from the same session and the same `-admin` client, and asks
+Hydra for the audiences `nakoda-support messag-support` — never the host
+product. urbangate allows both on every `<product>-admin` client (ADR 0021);
+messag reads a `messag-support` token only in the support room its person is
+in (messag ADR 0030).
+
+Serve it from a route of the product's web, behind its own session, and hand
+it to the widget's `getHelpToken`:
+
+```ts
+// GET /api/help-token
+const token = await auth.helpWidgetToken(request.headers)
+if (!token) return new Response(null, { status: 401 })
+return Response.json(token, { headers: { "cache-control": "no-store" } })
+```
+
+```ts
+widget.getHelpToken = async () => {
+  const res = await fetch("/api/help-token", { credentials: "same-origin" })
+  return res.ok ? (await res.json()).token : null
+}
+```
+
+`token` is `{ token, expiresAt }` (epoch ms), or null when signed out, on a
+console sign-in (no session), or with `createDevAuth` (no Hydra). It throws
+as `accessToken` does while urbangate cannot answer or refuses the product's
+secret: answer 503 there. The token carries no role of the product, so the
+page never gets the session's token from this route, and the widget never
+sends the session's token anywhere.
+
 ### A domain the product owns (1.11)
 
 A product that mints its own mailboxes (messag on `@messag.eco`) has nowhere

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   HelpError,
+  HelpTokenSource,
   escalateHelp,
+  expiryOf,
   helpUrl,
   linkify,
   listRoomPosts,
@@ -177,6 +179,80 @@ describe('room mode', () => {
     const payload = btoa(JSON.stringify({ sub: 'person-1' })).replace(/=+$/, '');
     expect(subjectOf(`h.${payload}.s`)).toBe('person-1');
     expect(subjectOf('garbage')).toBe('');
+  });
+
+  describe('HelpTokenSource', () => {
+    const jwtEnding = (atMs: number, tag: string) =>
+      `h.${btoa(JSON.stringify({ sub: tag, exp: Math.floor(atMs / 1000) })).replace(/=+$/, '')}.s`;
+
+    it('reads the end of a token, 0 without one', () => {
+      expect(expiryOf(jwtEnding(1_000_000_000_000, 'a'))).toBe(1_000_000_000_000);
+      expect(expiryOf('garbage')).toBe(0);
+    });
+
+    it('asks the host once while the token holds, and again within a minute of its end', async () => {
+      let now = 1_000_000;
+      const ask = vi.fn(async () => jwtEnding(now + 600_000, `t${ask.mock.calls.length}`));
+      const source = new HelpTokenSource(ask, () => now);
+      const first = await source.token();
+      for (let i = 0; i < 5; i++) expect(await source.token()).toBe(first);
+      expect(ask).toHaveBeenCalledTimes(1);
+      now += 539_000; // 61 s left
+      expect(await source.token()).toBe(first);
+      now += 2_000; // 59 s left
+      expect(await source.token()).not.toBe(first);
+      expect(ask).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks again when there is no token, and does not keep one without an exp', async () => {
+      const ask = vi.fn<() => Promise<string | null>>().mockResolvedValueOnce(null).mockResolvedValue('opaque');
+      const source = new HelpTokenSource(ask);
+      expect(await source.token()).toBeNull();
+      expect(await source.token()).toBe('opaque');
+      expect(await source.token()).toBe('opaque');
+      expect(ask).toHaveBeenCalledTimes(3);
+    });
+
+    it('shares one ask between concurrent callers', async () => {
+      const ask = vi.fn(async () => jwtEnding(Date.now() + 600_000, 'a'));
+      const source = new HelpTokenSource(ask);
+      await Promise.all([source.token(), source.token(), source.token()]);
+      expect(ask).toHaveBeenCalledTimes(1);
+    });
+
+    it('after a 401 asks the host once more and retries once, without looping', async () => {
+      const ask = vi.fn(async () => jwtEnding(Date.now() + 600_000, `t${ask.mock.calls.length}`));
+      const source = new HelpTokenSource(ask);
+      const used: string[] = [];
+      const out = await source.call(async (token) => {
+        used.push(token);
+        if (used.length === 1) throw new HelpError('unauthorized', 401);
+        return 'ok';
+      });
+      expect(out).toBe('ok');
+      expect(ask).toHaveBeenCalledTimes(2);
+      expect(used[1]).not.toBe(used[0]);
+
+      const always = vi.fn(async () => {
+        throw new HelpError('unauthorized', 401);
+      });
+      await expect(source.call(always)).rejects.toMatchObject({ kind: 'unauthorized' });
+      expect(always).toHaveBeenCalledTimes(2);
+      expect(ask).toHaveBeenCalledTimes(3);
+    });
+
+    it('other errors do not ask again, and no token is unauthorized', async () => {
+      const ask = vi.fn(async () => jwtEnding(Date.now() + 600_000, 'a'));
+      const source = new HelpTokenSource(ask);
+      await expect(
+        source.call(async () => {
+          throw new HelpError('server', 500);
+        }),
+      ).rejects.toMatchObject({ kind: 'server' });
+      expect(ask).toHaveBeenCalledTimes(1);
+      const none = new HelpTokenSource(async () => null);
+      await expect(none.call(async () => 'x')).rejects.toMatchObject({ kind: 'unauthorized' });
+    });
   });
 
   it('lists and posts with the bearer token, without cookies', async () => {

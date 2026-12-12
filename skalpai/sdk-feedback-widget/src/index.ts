@@ -2,6 +2,7 @@ import {
   DEFAULT_CHAT_ENDPOINT,
   DEFAULT_HELP_ENDPOINT,
   HelpError,
+  HelpTokenSource,
   escalateHelp,
   linkify,
   listRoomPosts,
@@ -647,22 +648,20 @@ export class SkalpaiFeedbackElement extends HTMLElementCtor {
     else this.removeAttribute('chat-endpoint');
   }
 
-  private async helpToken(): Promise<string | null> {
-    try {
-      return this.getHelpToken ? await this.getHelpToken() : null;
-    } catch {
-      return null;
-    }
-  }
+  // The host's getHelpToken is read lazily, so a host may assign it late; the
+  // token it returns is kept until a minute before its end.
+  private readonly helpTokens = new HelpTokenSource(async () => (this.getHelpToken ? this.getHelpToken() : null));
 
   private async pollRoom(): Promise<void> {
     const thread = this.thread;
-    if (!thread.room || this.roomPolling || !this.open || this.tab !== 'help') return;
-    const token = await this.helpToken();
-    if (!token) return;
+    const room = thread.room;
+    if (!room || this.roomPolling || !this.open || this.tab !== 'help') return;
     this.roomPolling = true;
     try {
-      const posts = await listRoomPosts({ endpoint: this.chatEndpoint }, token, thread.room);
+      const { posts, token } = await this.helpTokens.call(async (t) => ({
+        posts: await listRoomPosts({ endpoint: this.chatEndpoint }, t, room),
+        token: t,
+      }));
       const { messages, lastSeq } = supportReplies(posts, subjectOf(token), thread.lastSeq ?? 0);
       if (lastSeq === thread.lastSeq) return;
       thread.lastSeq = lastSeq;
@@ -1127,13 +1126,7 @@ export class SkalpaiFeedbackElement extends HTMLElementCtor {
     if (this.helpEscalating) return;
     const conversationId = this.thread.conversationId;
     if (!conversationId) return;
-    let token: string | null = null;
-    try {
-      token = this.getHelpToken ? await this.getHelpToken() : null;
-    } catch {
-      token = null;
-    }
-    if (!token) {
+    if (!(await this.helpTokens.token())) {
       this.helpNotice = 'sign_in';
       this.render();
       return;
@@ -1142,11 +1135,13 @@ export class SkalpaiFeedbackElement extends HTMLElementCtor {
     this.helpError = null;
     this.render();
     try {
-      const res = await escalateHelp(this.helpConfig, token, {
-        conversation_id: conversationId,
-        visitor_id: visitorId(this.helpApp),
-        reason: this.thread.messages.filter((m) => m.role === 'user').at(-1)?.text ?? '',
-      });
+      const res = await this.helpTokens.call((token) =>
+        escalateHelp(this.helpConfig, token, {
+          conversation_id: conversationId,
+          visitor_id: visitorId(this.helpApp),
+          reason: this.thread.messages.filter((m) => m.role === 'user').at(-1)?.text ?? '',
+        }),
+      );
       this.helpNotice = 'escalated';
       this.thread.room = res.room;
       this.thread.lastSeq = 0;
@@ -1173,9 +1168,7 @@ export class SkalpaiFeedbackElement extends HTMLElementCtor {
 
   private async sendToRoom(room: string, message: string): Promise<void> {
     try {
-      const token = await this.helpToken();
-      if (!token) throw new HelpError('unauthorized');
-      await postToRoom({ endpoint: this.chatEndpoint }, token, room, message);
+      await this.helpTokens.call((token) => postToRoom({ endpoint: this.chatEndpoint }, token, room, message));
     } catch (err) {
       const kind = err instanceof HelpError ? err.kind : 'network';
       if (kind === 'unauthorized') this.helpNotice = 'sign_in';

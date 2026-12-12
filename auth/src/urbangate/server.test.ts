@@ -255,6 +255,63 @@ test("accessToken exchanges when the cookie is missing or stale, and keeps a fre
   assert.equal(await a.accessToken(new Headers()), null);
 });
 
+test("helpWidgetToken is null signed out, and a session yields the token for nakoda-support and messag-support", async () => {
+  resetProvisioningTokenCache();
+  const audiences: Array<string | null> = [];
+  const fresh = await jwt({
+    sub: "8f3a",
+    roles: [],
+    exp: Math.floor(Date.now() / 1000) + 900,
+  });
+  const a = auth(
+    kratosStub({
+      "POST /oauth2/token": (init) => {
+        const form = init.body as URLSearchParams;
+        if (form.get("grant_type") === "client_credentials")
+          return Response.json({ access_token: "m", expires_in: 3600 });
+        audiences.push(form.get("audience"));
+        return Response.json({ access_token: fresh, expires_in: 900 });
+      },
+      "POST /api/machine/sessions/exchange": () =>
+        Response.json({ assertion: "a.b.c", identity_id: "8f3a", roles: [] }),
+    }).fetchImpl,
+  );
+  assert.equal(await a.helpWidgetToken(new Headers()), null);
+  const before = Date.now();
+  const got = await a.helpWidgetToken(
+    new Headers({ cookie: "tornad_session=ory_st" }),
+  );
+  assert.equal(got?.token, fresh);
+  assert.ok(got && got.expiresAt >= before + 900_000);
+  assert.deepEqual(audiences, ["nakoda-support messag-support"]);
+});
+
+test("helpWidgetToken is null when urbangate refuses the session, and throws while it is unavailable", async () => {
+  resetProvisioningTokenCache();
+  const refused = auth(
+    kratosStub({
+      "POST /oauth2/token": () =>
+        Response.json({ access_token: "m", expires_in: 3600 }),
+      "POST /api/machine/sessions/exchange": () =>
+        Response.json({ error: "inactive" }, { status: 403 }),
+    }).fetchImpl,
+  );
+  assert.equal(
+    await refused.helpWidgetToken(
+      new Headers({ cookie: "tornad_session=ory_st" }),
+    ),
+    null,
+  );
+  resetProvisioningTokenCache();
+  const down = auth(
+    kratosStub({ "POST /oauth2/token": () => new Response("", { status: 503 }) })
+      .fetchImpl,
+  );
+  await assert.rejects(
+    down.helpWidgetToken(new Headers({ cookie: "tornad_session=ory_st" })),
+  );
+});
+
 test("an unknown route is 404 and the social sign-in is 501", async () => {
   const a = auth(kratosStub().fetchImpl);
   assert.equal((await a.handler(post("nope", {}))).status, 404);

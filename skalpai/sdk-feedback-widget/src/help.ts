@@ -227,14 +227,82 @@ export async function postToRoom(cfg: ChatConfig, token: string, room: string, b
   await chatCall(cfg, roomPostsUrl(cfg, room), token, { method: 'POST', body: JSON.stringify({ body }) });
 }
 
-export function subjectOf(token: string): string {
+function claimsOf(token: string): { sub?: unknown; exp?: unknown } {
   try {
     const part = token.split('.')[1] ?? '';
     const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
-    const sub = (JSON.parse(json) as { sub?: unknown }).sub;
-    return typeof sub === 'string' ? sub : '';
+    return JSON.parse(json) as { sub?: unknown; exp?: unknown };
   } catch {
-    return '';
+    return {};
+  }
+}
+
+export function subjectOf(token: string): string {
+  const sub = claimsOf(token).sub;
+  return typeof sub === 'string' ? sub : '';
+}
+
+/** The token's end in epoch milliseconds, 0 when it carries no `exp`. */
+export function expiryOf(token: string): number {
+  const exp = claimsOf(token).exp;
+  return typeof exp === 'number' && Number.isFinite(exp) ? exp * 1000 : 0;
+}
+
+const TOKEN_REFRESH_MARGIN_MS = 60_000;
+
+/**
+ * Keeps the host's help token between calls: the widget polls a room every
+ * few seconds, and a host's `getHelpToken` may cost a token exchange. The
+ * host is asked again when there is no token, when it ends within a minute,
+ * or after nakoda or messag refused it (once per call, never in a loop). A
+ * token without a readable `exp` is not kept.
+ */
+export class HelpTokenSource {
+  private held: { token: string; expiresAt: number } | null = null;
+  private asking: Promise<string | null> | null = null;
+  private readonly ask: () => Promise<string | null>;
+  private readonly now: () => number;
+
+  constructor(ask: () => Promise<string | null>, now: () => number = Date.now) {
+    this.ask = ask;
+    this.now = now;
+  }
+
+  async token(): Promise<string | null> {
+    if (this.held && this.held.expiresAt - this.now() > TOKEN_REFRESH_MARGIN_MS) return this.held.token;
+    this.asking ??= this.fetchToken().finally(() => {
+      this.asking = null;
+    });
+    return this.asking;
+  }
+
+  /** Runs `run` with the token; an `unauthorized` answer asks the host for a new one and runs it once more. */
+  async call<T>(run: (token: string) => Promise<T>): Promise<T> {
+    const token = await this.token();
+    if (!token) throw new HelpError('unauthorized');
+    try {
+      return await run(token);
+    } catch (err) {
+      if (!(err instanceof HelpError) || err.kind !== 'unauthorized') throw err;
+      this.held = null;
+      const fresh = await this.token();
+      if (!fresh) throw err;
+      return run(fresh);
+    }
+  }
+
+  private async fetchToken(): Promise<string | null> {
+    this.held = null;
+    let token: string | null;
+    try {
+      token = await this.ask();
+    } catch {
+      return null;
+    }
+    if (!token) return null;
+    const expiresAt = expiryOf(token);
+    if (expiresAt) this.held = { token, expiresAt };
+    return token;
   }
 }
 

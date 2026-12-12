@@ -76,6 +76,48 @@ test("an exchange takes three calls and yields the person's token", async () => 
   );
 });
 
+test("the help widget's token asks for nakoda-support and messag-support, never the product", async () => {
+  const audiences: Array<string | null> = [];
+  const { fetchImpl } = stub({
+    "/oauth2/token:client_credentials": () =>
+      Response.json({ access_token: "machine", expires_in: 3600 }),
+    "/api/machine/sessions/exchange": () =>
+      Response.json({
+        assertion: "a.b.c",
+        identity_id: "8f3a",
+        roles: ["tornad:user"],
+      }),
+    "/oauth2/token:urn:ietf:params:oauth:grant-type:jwt-bearer": (init) => {
+      const form = init.body as URLSearchParams;
+      audiences.push(form.get("audience"));
+      assert.equal(form.get("assertion"), "a.b.c");
+      assert.equal(form.get("client_id"), "tornad-admin");
+      return Response.json({ access_token: "help", expires_in: 900 });
+    },
+  });
+  const exchange = new Exchange(config, fetchImpl);
+  const outcome = await exchange.helpWidgetToken("ory_st");
+  assert.equal(outcome.status, "ok");
+  await exchange.exchange("ory_st");
+  assert.deepEqual(audiences, ["nakoda-support messag-support", "tornad"]);
+});
+
+test("the help widget's token maps an urbangate refusal like the session's", async () => {
+  const exchange = new Exchange(
+    config,
+    stub({
+      "/oauth2/token:client_credentials": () =>
+        Response.json({ access_token: "m", expires_in: 3600 }),
+      "/api/machine/sessions/exchange": () =>
+        Response.json({ error: "email_not_verified" }, { status: 403 }),
+    }).fetchImpl,
+  );
+  assert.deepEqual(await exchange.helpWidgetToken("t"), {
+    status: "refused",
+    reason: "email_not_verified",
+  });
+});
+
 test("a session urbangate no longer knows, an inactive identity, and an outage are told apart", async () => {
   const machine = {
     "/oauth2/token:client_credentials": () =>
