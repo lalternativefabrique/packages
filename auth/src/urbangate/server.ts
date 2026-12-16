@@ -715,7 +715,7 @@ export function createUrbangateAuth(
     user: UrbangateUser,
     request: Request,
   ): Promise<void> {
-    const url = `${(nakoda.url ?? "https://nakoda.club").replace(/\/$/, "")}/v1/events/account.signed_up`;
+    const url = `${(nakoda.url ?? "https://clients.kaiin.fr").replace(/\/$/, "")}/v1/events/account.signed_up`;
     try {
       const res = await (config.fetch ?? fetch)(url, {
         method: "POST",
