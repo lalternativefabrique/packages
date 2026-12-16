@@ -1610,7 +1610,7 @@ test("with nakoda, an opened account is reported once as signed up, with where t
   const verified = await a.handler(verify);
   assert.equal(verified.status, 200);
   assert.equal(reported.length, 1);
-  assert.equal(reported[0].url, "https://nakoda.club/v1/events/account.signed_up");
+  assert.equal(reported[0].url, "https://clients.kaiin.fr/v1/events/account.signed_up");
   assert.equal(reported[0].key, "Bearer nakoda_key_x");
   assert.equal(reported[0].body.person_id, "8f3a");
   assert.equal(reported[0].body.event_id, "signed-up-8f3a");

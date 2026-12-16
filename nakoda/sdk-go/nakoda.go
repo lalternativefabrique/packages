@@ -21,7 +21,7 @@ import (
 	"github.com/lalternative/packages/go/busevents"
 )
 
-const DefaultURL = "https://nakoda.club"
+const DefaultURL = "https://clients.kaiin.fr"
 
 type Config struct {
 	// Key is the app's secret nakoda key; NAKODA_KEY when empty.

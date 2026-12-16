@@ -36,7 +36,7 @@ const blocked = () => {
 
 describe('helpUrl', () => {
   it('defaults to nakoda and trims trailing slashes', () => {
-    expect(helpUrl({ endpoint: '', app: 'lalter' }, 'turns')).toBe('https://nakoda.club/v1/help/lalter/turns');
+    expect(helpUrl({ endpoint: '', app: 'lalter' }, 'turns')).toBe('https://clients.kaiin.fr/v1/help/lalter/turns');
     expect(helpUrl({ endpoint: 'http://x.test//', app: 'a b' }, 'escalate')).toBe('http://x.test/v1/help/a%20b/escalate');
   });
 });

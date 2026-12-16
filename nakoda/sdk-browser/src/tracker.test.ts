@@ -23,7 +23,7 @@ test('the first page view carries the referrer, the next ones the previous page'
   t.pageview();
   go('https://shop.fr/pricing');
   t.pageview();
-  assert.equal(sent[0].url, 'https://nakoda.club/v1/hit');
+  assert.equal(sent[0].url, 'https://clients.kaiin.fr/v1/hit');
   assert.deepEqual(sent[0].body, { u: 'https://shop.fr/?utm_source=x', r: 'https://www.linkedin.com/' });
   assert.deepEqual(sent[1].body, { u: 'https://shop.fr/pricing', r: 'https://shop.fr/?utm_source=x' });
 });

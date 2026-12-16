@@ -1,5 +1,5 @@
 export interface NakodaOptions {
-  /** nakoda's origin; https://nakoda.club by default. */
+  /** nakoda's origin; https://clients.kaiin.fr by default. */
   endpoint?: string;
   /** @deprecated nakoda knows the app by the page's domain; ignored. */
   site?: string;
@@ -20,7 +20,7 @@ export interface TrackerEnv {
   device?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 }
 
-const DEFAULT_ENDPOINT = 'https://nakoda.club';
+const DEFAULT_ENDPOINT = 'https://clients.kaiin.fr';
 const SOURCE_KEY = 'nakoda.source';
 const IGNORE_KEY = 'nakoda.ignore';
 const IGNORE_PARAM = 'nakoda';

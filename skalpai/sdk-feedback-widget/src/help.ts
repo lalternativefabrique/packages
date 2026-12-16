@@ -1,4 +1,4 @@
-export const DEFAULT_HELP_ENDPOINT = 'https://nakoda.club';
+export const DEFAULT_HELP_ENDPOINT = 'https://clients.kaiin.fr';
 export const DEFAULT_CHAT_ENDPOINT = 'https://chat.messag.eco';
 
 export type HelpErrorKind = 'rate_limited' | 'unavailable' | 'unauthorized' | 'server' | 'network';
