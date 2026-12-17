@@ -52,6 +52,7 @@ var (
 	ErrLastOwner      = errors.New("the organization keeps at least one owner")
 	ErrInvitationGone = errors.New("the invitation was accepted, revoked or has expired")
 	ErrInvalid        = errors.New("invalid request")
+	ErrInvalidName    = errors.New("an organization's name is 1 to 80 characters")
 	// ErrUnavailable is urbangate not answering: the caller retries, and never
 	// reads it as a refusal.
 	ErrUnavailable = errors.New("organizations unavailable")
