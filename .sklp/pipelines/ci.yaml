@@ -78,6 +78,8 @@ scopes:
     - "go/botguard/**"
   authz:
     - "go/authz/**"
+  organization:
+    - "go/organization/**"
   webhooks:
     - "go/webhooks/**"
   go-textdiff:
@@ -238,6 +240,15 @@ steps:
     tools: [go]
     run: |
       cd go/authz
+      go build ./...
+      go vet ./...
+      go test -count=1 ./...
+
+  - name: organization
+    scope: [organization]
+    tools: [go]
+    run: |
+      cd go/organization
       go build ./...
       go vet ./...
       go test -count=1 ./...
