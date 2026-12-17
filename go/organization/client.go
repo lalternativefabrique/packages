@@ -111,7 +111,7 @@ type issuedWire struct {
 
 var known = []error{
 	ErrNoOrganization, ErrNotFound, ErrForbidden, ErrOwnerOnly, ErrEmailMismatch, ErrAlreadyInvited,
-	ErrAlreadyInOrg, ErrAlreadyMember, ErrLastOwner, ErrInvitationGone,
+	ErrAlreadyInOrg, ErrAlreadyMember, ErrLastOwner, ErrInvitationGone, ErrInvalidName,
 }
 
 func answerError(status int, body []byte) error {
@@ -223,16 +223,49 @@ func (c *Client) Forget(identityID string) {
 }
 
 // Found is the person's organization, created with them as owner when they
-// have none.
-func (c *Client) Found(ctx context.Context, p Person) (Membership, error) {
+// have none. name is what it is called; empty, urbangate names it after the
+// person.
+func (c *Client) Found(ctx context.Context, p Person, name string) (Membership, error) {
 	var w membershipWire
-	if err := c.do(ctx, http.MethodPost, "/organizations/foundings",
-		personWire{IdentityID: p.IdentityID, Email: p.Email, Name: p.Name}, &w); err != nil {
+	if err := c.do(ctx, http.MethodPost, "/organizations/foundings", struct {
+		personWire
+		Organization string `json:"organization,omitempty"`
+	}{personWire{IdentityID: p.IdentityID, Email: p.Email, Name: p.Name}, name}, &w); err != nil {
 		return Membership{}, err
 	}
 	m := w.membership()
 	c.remember(p.IdentityID, m, true)
 	return m, nil
+}
+
+// Organization reads an organization by its id.
+func (c *Client) Organization(ctx context.Context, id uuid.UUID) (Organization, error) {
+	var w organizationWire
+	err := c.do(ctx, http.MethodGet, "/organizations/"+id.String(), nil, &w)
+	return Organization{ID: w.ID, Name: w.Name}, err
+}
+
+// Rename renames the organization, as a person who manages its team.
+func (c *Client) Rename(ctx context.Context, org uuid.UUID, as, name string) (Organization, error) {
+	var w organizationWire
+	err := c.do(ctx, http.MethodPatch, "/organizations/"+org.String(), map[string]string{"as": as, "name": name}, &w)
+	c.mu.Lock()
+	for id, hit := range c.cache {
+		if hit.found && hit.m.Organization.ID == org {
+			delete(c.cache, id)
+		}
+	}
+	c.mu.Unlock()
+	return Organization{ID: w.ID, Name: w.Name}, err
+}
+
+// Invited is whether an organization has a pending invitation for this email.
+func (c *Client) Invited(ctx context.Context, email string) (bool, error) {
+	var out struct {
+		Invited bool `json:"invited"`
+	}
+	err := c.do(ctx, http.MethodGet, "/organizations/invitations?email="+url.QueryEscape(email), nil, &out)
+	return out.Invited, err
 }
 
 type evaluationWire struct {

@@ -105,3 +105,42 @@ func TestDecideSpeaksAuthZEN(t *testing.T) {
 		t.Fatalf("decide: %v %v", allowed, err)
 	}
 }
+
+func TestFoundRenameAndInvitedReachTheirRoutes(t *testing.T) {
+	org := uuid.New()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "POST /api/v1/machine/organizations/foundings":
+			var body map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"organization": map[string]string{"id": org.String(), "name": body["organization"]},
+				"role":         "owner", "allowed": []string{"member_of", "manage_team"},
+			})
+		case "PATCH /api/v1/machine/organizations/" + org.String():
+			_ = json.NewEncoder(w).Encode(map[string]string{"id": org.String(), "name": "Nouveau"})
+		case "GET /api/v1/machine/organizations/invitations":
+			_ = json.NewEncoder(w).Encode(map[string]bool{"invited": r.URL.Query().Get("email") == "lea@x.fr"})
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+	c := New(srv.URL, staticToken("tok"), nil)
+	ctx := context.Background()
+
+	m, err := c.Found(ctx, Person{IdentityID: "ana"}, "Fournil")
+	if err != nil || m.Organization.Name != "Fournil" || !m.ManagesTeam() {
+		t.Fatalf("found %+v %v", m, err)
+	}
+	o, err := c.Rename(ctx, org, "ana", "Nouveau")
+	if err != nil || o.Name != "Nouveau" {
+		t.Fatalf("rename %+v %v", o, err)
+	}
+	if _, ok := c.cache["ana"]; ok {
+		t.Fatal("membership kept under the old name")
+	}
+	if invited, err := c.Invited(ctx, "lea@x.fr"); err != nil || !invited {
+		t.Fatalf("invited %v %v", invited, err)
+	}
+}
