@@ -9,6 +9,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 
+	"github.com/lalternative/packages/go/reminder/application"
 	"github.com/lalternative/packages/go/reminder/domain"
 )
 
@@ -76,22 +77,19 @@ func (s *Service) CreateReminder(c echo.Context) error {
 		return c.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
 	}
 
-	rem, err := domain.New(s.userID(c), req.Body, due, req.Channels...)
-	if err != nil {
-		return c.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
-	}
-
+	cmd := application.Create{UserID: s.userID(c), Body: req.Body, DueAt: due, Channels: req.Channels}
 	if req.Every != "" {
 		every, err := domain.ParseEvery(req.Every)
 		if err != nil {
 			return c.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
 		}
-		if err := rem.SetRunEvery(&every); err != nil {
-			return c.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
-		}
+		cmd.Every = &every
 	}
-
-	if err := s.reminders.Save(c.Request().Context(), rem); err != nil {
+	rem, err := s.Create(c.Request().Context(), cmd)
+	if application.IsInvalid(err) {
+		return c.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+	}
+	if err != nil {
 		return c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 	}
 	return c.JSON(http.StatusCreated, toDTO(rem))
@@ -177,22 +175,11 @@ func (s *Service) ListReminders(c echo.Context) error {
 }
 
 func (s *Service) CancelReminder(c echo.Context) error {
-	ctx := c.Request().Context()
-	rem, err := s.reminders.FindByID(ctx, c.Param("id"))
+	err := s.Cancel(c.Request().Context(), s.userID(c), c.Param("id"))
 	if errors.Is(err, domain.ErrNotFound) {
 		return c.JSON(http.StatusNotFound, ErrorResponse{Error: "reminder not found"})
 	}
 	if err != nil {
-		return c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
-	}
-	// A reminder belongs to whoever asked for it, and someone else's id is
-	// not a way to reach it.
-	if rem.UserID != "" && rem.UserID != s.userID(c) {
-		return c.JSON(http.StatusNotFound, ErrorResponse{Error: "reminder not found"})
-	}
-
-	rem.Cancel()
-	if err := s.reminders.Update(ctx, rem); err != nil {
 		return c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 	}
 	return c.NoContent(http.StatusNoContent)

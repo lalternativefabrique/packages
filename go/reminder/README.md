@@ -60,3 +60,18 @@ retry and doesn't block the others.
 `Service.Repository()` exposes the `domain.Repository`, so another bounded
 context (e.g. a chat agent's tools) can read/write reminders without a second
 connection to the same rows.
+
+## Writing from another context
+
+Another context makes or takes back a reminder through `Service.Create` and
+`Service.Cancel`, the same use cases the REST API runs, rather than writing
+the repository itself:
+
+```go
+r, err := svc.Create(ctx, application.Create{UserID: id, Body: "Répondre au devis", DueAt: due})
+err = svc.Cancel(ctx, id, r.ID)
+```
+
+A request to correct (no body, a recurrence out of range) is
+`application.IsInvalid(err)`; someone else's reminder reads as
+`domain.ErrNotFound`.
