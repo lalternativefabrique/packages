@@ -63,4 +63,28 @@ describe("dictation", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Arrêter la dictée" })));
     await waitFor(() => expect(screen.getByText("Gardée hors ligne.")).toBeTruthy());
   });
+
+  it("starts on Space in an empty field and sends what was said on Space again", async () => {
+    const send = vi.fn(async (input: { message: string }) => ({ conversationId: "c1", answer: `ok ${input.message}` }));
+    const transcribe = vi.fn(async () => "bonjour le monde");
+    render(<AssistantPanel api={{ ...api, send }} scopes={[{ id: "s", label: "S" }]} scopeId="s" onClose={() => {}} transcribe={transcribe} spaceDictates />);
+    const field = screen.getByLabelText("Message");
+    await act(async () => fireEvent.keyDown(field, { key: " " }));
+    expect(screen.getByRole("button", { name: "Arrêter la dictée" })).toBeTruthy();
+    await act(async () => fireEvent.keyDown(field, { key: " " }));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(JSON.stringify(send.mock.calls[0])).toContain("bonjour le monde");
+  });
+
+  it("keeps Space a space when the field holds text or the option is off", async () => {
+    const transcribe = vi.fn(async () => "x");
+    const { rerender } = render(<AssistantPanel api={api} scopes={[]} scopeId="" onClose={() => {}} transcribe={transcribe} />);
+    await act(async () => fireEvent.keyDown(screen.getByLabelText("Message"), { key: " " }));
+    expect(screen.queryByRole("button", { name: "Arrêter la dictée" })).toBeNull();
+    rerender(<AssistantPanel api={api} scopes={[]} scopeId="" onClose={() => {}} transcribe={transcribe} spaceDictates />);
+    const field = screen.getByLabelText("Message");
+    fireEvent.change(field, { target: { value: "salut" } });
+    await act(async () => fireEvent.keyDown(field, { key: " " }));
+    expect(screen.queryByRole("button", { name: "Arrêter la dictée" })).toBeNull();
+  });
 });

@@ -124,6 +124,7 @@ export function AssistantPanel({
   shellElsewhere,
   models,
   transcribe,
+  spaceDictates,
   dictationLanguage,
   singleConversation = false,
   showSources = true,
@@ -714,6 +715,7 @@ export function AssistantPanel({
               : undefined
           }
           transcribe={transcribe}
+          spaceDictates={spaceDictates}
           dictationLanguage={dictationLanguage}
           overlay={hostOverlay}
           attachments={attachments}

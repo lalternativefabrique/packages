@@ -97,6 +97,7 @@ export interface SuperInputProps {
   reasoning?: SuperInputReasoning;
   models?: SuperInputModels;
   transcribe?: AssistantTranscribe;
+  spaceDictates?: boolean;
   dictationLanguage?: string;
   dictation?: ReactNode;
   overlay?: ReactNode;
@@ -142,6 +143,7 @@ export const SuperInput = forwardRef<SuperInputHandle, SuperInputProps>(function
     reasoning,
     models,
     transcribe,
+    spaceDictates = false,
     dictationLanguage,
     dictation: dictationSlot,
     overlay,
@@ -199,12 +201,16 @@ export const SuperInput = forwardRef<SuperInputHandle, SuperInputProps>(function
   );
 
 
+  const sendSpoken = useRef(false);
+  const [spokenToSend, setSpokenToSend] = useState(0);
   const dictation = useDictation(
     transcribe,
     useCallback(
       (spoken: string) => {
         insert(spoken);
         area.current?.focus();
+        if (sendSpoken.current) setSpokenToSend((n) => n + 1);
+        sendSpoken.current = false;
       },
       [insert],
     ),
@@ -212,6 +218,9 @@ export const SuperInput = forwardRef<SuperInputHandle, SuperInputProps>(function
     dictationLanguage,
   );
   const recording = dictation.state === "recording";
+  useEffect(() => {
+    if (dictation.state === "idle") sendSpoken.current = false;
+  }, [dictation.state]);
   const own = useAttachments({ attach: attach && !attachmentsProp ? (file) => attach(file) : undefined, scopeId: "", limits: attachmentLimits, labels });
   const attachments = attachmentsProp ?? own;
   const addFiles = attachments.add;
@@ -274,6 +283,20 @@ export const SuperInput = forwardRef<SuperInputHandle, SuperInputProps>(function
     });
   };
 
+  useEffect(() => {
+    if (spokenToSend > 0) submit();
+  }, [spokenToSend]);
+
+  const dictateKey = (e: KeyboardEvent<HTMLTextAreaElement>) =>
+    spaceDictates &&
+    dictation.supported &&
+    e.key === " " &&
+    !e.shiftKey &&
+    !e.ctrlKey &&
+    !e.altKey &&
+    !e.metaKey &&
+    !e.nativeEvent.isComposing;
+
   const pick = (item: SuperInputCommand) => {
     setHighlighted(0);
     area.current?.focus();
@@ -290,6 +313,21 @@ export const SuperInput = forwardRef<SuperInputHandle, SuperInputProps>(function
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (dictateKey(e)) {
+      if (recording) {
+        e.preventDefault();
+        if (!e.repeat) {
+          sendSpoken.current = true;
+          dictation.stop();
+        }
+        return;
+      }
+      if (dictation.state === "idle" && !text) {
+        e.preventDefault();
+        if (!e.repeat) void dictation.start();
+        return;
+      }
+    }
     if (menuOpen) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
