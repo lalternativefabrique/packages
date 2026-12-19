@@ -112,6 +112,7 @@ type issuedWire struct {
 var known = []error{
 	ErrNoOrganization, ErrNotFound, ErrForbidden, ErrOwnerOnly, ErrEmailMismatch, ErrAlreadyInvited,
 	ErrAlreadyInOrg, ErrAlreadyMember, ErrLastOwner, ErrInvitationGone, ErrInvalidName,
+	ErrInvalidTeamName, ErrTeamNameTaken, ErrNotInTeamOrg, ErrInvalidTeamRole,
 }
 
 func answerError(status int, body []byte) error {
