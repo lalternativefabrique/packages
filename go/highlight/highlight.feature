@@ -79,7 +79,7 @@ Feature: A highlight is one object, the same everywhere
     When "bob" deletes the tag "t-cite"
     Then "alice" finds 1 passage tagged "t-cite"
 
-  Scenario: links hear what a highlight is about and where it is kept
+  Scenario: links hear what a highlight is about and where it is kept, never its words
     When "alice" highlights "pour la note" on "kaiin:resource/r1" kept in "kaiin:note/n1"
     And "alice" takes that highlight out of its container
     And "alice" erases that highlight
@@ -89,3 +89,17 @@ Feature: A highlight is one object, the same everywhere
     Given "alice" highlights "à moi" on "kaiin:resource/r1"
     Then "alice" sees that highlight through the access service
     And "bob" does not see that highlight through the access service
+
+  Scenario: the audit journal hears only what is shared
+    Given "alice" highlights "piste" on "kaiin:resource/r1" kept in "newsroom:investigation/i1"
+    When "alice" takes that highlight out of its container
+    And "alice" shares that highlight in "newsroom:investigation/i1"
+    And "alice" takes that highlight out of its container
+    And "alice" erases that highlight
+    Then the events marked for audit are "highlight.kept, highlight.unkept"
+
+  Scenario: erasing a shared highlight is audited
+    Given "alice" highlights "piste" on "kaiin:resource/r1" kept in "newsroom:investigation/i1"
+    And "alice" shares that highlight in "newsroom:investigation/i1"
+    When "alice" erases that highlight
+    Then the events marked for audit are "highlight.kept, highlight.erased"

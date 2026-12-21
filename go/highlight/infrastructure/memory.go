@@ -16,6 +16,7 @@ type Memory struct {
 	kept   map[string]kept
 	ids    []string
 	events []any
+	marks  []map[string]string
 }
 
 type kept struct {
@@ -40,7 +41,7 @@ func (m *Memory) Load(_ context.Context, id string) (*domain.Highlight, error) {
 	return domain.Rehydrate(k.state, k.version), nil
 }
 
-func (m *Memory) Save(_ context.Context, h *domain.Highlight) error {
+func (m *Memory) Save(ctx context.Context, h *domain.Highlight) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	pending := h.Uncommitted()
@@ -55,12 +56,13 @@ func (m *Memory) Save(_ context.Context, h *domain.Highlight) error {
 	m.kept[h.ID()] = kept{state: h.State(), version: h.Version()}
 	for _, e := range pending {
 		m.events = append(m.events, e.Payload)
+		m.marks = append(m.marks, domain.Headers(ctx))
 	}
 	h.MarkCommitted()
 	return nil
 }
 
-func (m *Memory) Delete(_ context.Context, h *domain.Highlight) error {
+func (m *Memory) Delete(ctx context.Context, h *domain.Highlight) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	pending := h.Uncommitted()
@@ -72,9 +74,17 @@ func (m *Memory) Delete(_ context.Context, h *domain.Highlight) error {
 	m.ids = slices.DeleteFunc(m.ids, func(id string) bool { return id == h.ID() })
 	for _, e := range pending {
 		m.events = append(m.events, e.Payload)
+		m.marks = append(m.marks, domain.Headers(ctx))
 	}
 	h.MarkCommitted()
 	return nil
+}
+
+// Headers are the outbox headers of each event saved, in Events order.
+func (m *Memory) Headers() []map[string]string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.marks)
 }
 
 // Events are the events saved so far, oldest first.

@@ -149,9 +149,8 @@ func Mark(id, author string, p Passage, m Marking, now time.Time) (*Highlight, e
 	if err != nil {
 		return nil, err
 	}
-	h := Rehydrate(State{ID: id}, 0)
-	return h, h.raise(Made{Author: author, Target: target, Quote: quote, Place: p.Place, Color: color, Note: note,
-		Tags: tags, Container: container, Shared: m.Shared && container != "", At: now})
+	h := Rehydrate(State{ID: id, Quote: quote, Place: p.Place, Color: color, Note: note, Tags: tags}, 0)
+	return h, h.raise(Made{Author: author, Target: target, Container: container, Shared: m.Shared && container != "", At: now})
 }
 
 // Change is what an author may change of a highlight; nil leaves a field as is.
@@ -165,27 +164,24 @@ func (h *Highlight) Annotate(by string, c Change, now time.Time) error {
 	if by != h.s.Author {
 		return ErrForbidden
 	}
-	e := Annotated{Color: h.s.Color, Note: h.s.Note, Tags: h.s.Tags, At: now}
+	color, note, tags := h.s.Color, h.s.Note, h.s.Tags
 	var err error
 	if c.Color != nil {
-		if e.Color, err = pick(*c.Color); err != nil {
+		if color, err = pick(*c.Color); err != nil {
 			return err
 		}
 	}
 	if c.Note != nil {
-		if e.Note, err = cleanNote(*c.Note); err != nil {
+		if note, err = cleanNote(*c.Note); err != nil {
 			return err
 		}
 	}
 	if c.Tags != nil {
-		if e.Tags, err = cleanTags(*c.Tags); err != nil {
+		if tags, err = cleanTags(*c.Tags); err != nil {
 			return err
 		}
 	}
-	if e.Color == h.s.Color && e.Note == h.s.Note && slices.Equal(e.Tags, h.s.Tags) {
-		return nil
-	}
-	return h.raise(e)
+	return h.annotated(color, note, tags, now)
 }
 
 // Keep puts the highlight in container, shared with its members or not; an
@@ -221,7 +217,7 @@ func (h *Highlight) Untag(tag string, now time.Time) error {
 		return nil
 	}
 	tags := slices.DeleteFunc(slices.Clone(h.s.Tags), func(t string) bool { return t == tag })
-	return h.raise(Annotated{Color: h.s.Color, Note: h.s.Note, Tags: tags, At: now})
+	return h.annotated(h.s.Color, h.s.Note, tags, now)
 }
 
 // Retag gives the highlight into in place of from, as when from was merged into it.
@@ -238,7 +234,7 @@ func (h *Highlight) Retag(from, into string, now time.Time) error {
 			tags = append(tags, t)
 		}
 	}
-	return h.raise(Annotated{Color: h.s.Color, Note: h.s.Note, Tags: tags, At: now})
+	return h.annotated(h.s.Color, h.s.Note, tags, now)
 }
 
 // IsWebPage tells whether target names a page of the web.
@@ -391,6 +387,15 @@ func lastRunes(s string, n int) string {
 	return string(r)
 }
 
+// annotated changes what stays inside the context; its event says only when.
+func (h *Highlight) annotated(color, note string, tags []string, now time.Time) error {
+	if color == h.s.Color && note == h.s.Note && slices.Equal(tags, h.s.Tags) {
+		return nil
+	}
+	h.s.Color, h.s.Note, h.s.Tags = color, note, tags
+	return h.raise(Annotated{At: now})
+}
+
 func (h *Highlight) raise(e ddd.EventPayload) error {
 	return ddd.Raise[string, *Highlight](h, &h.BaseAggregateRoot, e, h.Apply)
 }
@@ -398,10 +403,10 @@ func (h *Highlight) raise(e ddd.EventPayload) error {
 func (h *Highlight) Apply(env ddd.EventEnvelope[string]) error {
 	switch e := env.Payload.(type) {
 	case Made:
-		h.s = State{ID: h.ID(), Author: e.Author, Target: e.Target, Quote: e.Quote, Place: e.Place, Color: e.Color,
-			Note: e.Note, Tags: e.Tags, Container: e.Container, Shared: e.Shared, CreatedAt: e.At, UpdatedAt: e.At}
+		h.s.ID, h.s.Author, h.s.Target, h.s.Container, h.s.Shared = h.ID(), e.Author, e.Target, e.Container, e.Shared
+		h.s.CreatedAt, h.s.UpdatedAt = e.At, e.At
 	case Annotated:
-		h.s.Color, h.s.Note, h.s.Tags, h.s.UpdatedAt = e.Color, e.Note, e.Tags, e.At
+		h.s.UpdatedAt = e.At
 	case Kept:
 		h.s.Container, h.s.Shared, h.s.UpdatedAt = e.Container, e.Shared, e.At
 	case Unkept:

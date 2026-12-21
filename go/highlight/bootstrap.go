@@ -50,9 +50,10 @@ type Service struct {
 }
 
 // Start keeps highlights in the host's Postgres database, whose migrations
-// carry migrations/ of this package, beside an eventkit outbox table.
-func Start(pool *pgxpool.Pool, containers Containers, person PersonOf) (*Service, error) {
-	repo, err := infrastructure.NewPostgres(pool)
+// carry migrations/ of this package, beside an eventkit outbox table. Events
+// leave on subjects under topicPrefix, which the host chooses.
+func Start(pool *pgxpool.Pool, topicPrefix string, containers Containers, person PersonOf) (*Service, error) {
+	repo, err := infrastructure.NewPostgres(pool, topicPrefix)
 	if err != nil {
 		return nil, err
 	}

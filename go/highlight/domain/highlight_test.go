@@ -25,14 +25,14 @@ func TestPageRefFollowsTheSharedVectors(t *testing.T) {
 
 func TestATargetIsAnAddress(t *testing.T) {
 	for target, ok := range map[string]bool{
-		"web:page/https://Example.org/a#b":   true,
-		"web:page/ftp://example.org/a":       false,
-		"web:page/":                          false,
-		"kaiin:resource/42":                  true,
-		"messag:mail/box/7":                  true,
-		"kaiin:note":                         false,
-		"https://example.org/a":              false,
-		"kaiin note/1":                       false,
+		"web:page/https://Example.org/a#b": true,
+		"web:page/ftp://example.org/a":     false,
+		"web:page/":                        false,
+		"kaiin:resource/42":                true,
+		"messag:mail/box/7":                true,
+		"kaiin:note":                       false,
+		"https://example.org/a":            false,
+		"kaiin note/1":                     false,
 	} {
 		_, err := Mark("h", "alice", Passage{Target: target, Quote: Quote{Exact: "x"}}, Marking{}, time.Now())
 		if (err == nil) != ok {

@@ -5,6 +5,7 @@ package infrastructure_test
 import (
 	"context"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,7 +17,7 @@ import (
 
 const outbox = `CREATE TABLE IF NOT EXISTS outbox_events (
 	id BIGSERIAL PRIMARY KEY, topic TEXT NOT NULL, ordering_key TEXT, payload JSONB NOT NULL,
-	status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`
+	trace_headers JSONB, status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`
 
 func store(t *testing.T) (*infrastructure.Postgres, *pgxpool.Pool) {
 	t.Helper()
@@ -34,12 +35,12 @@ func store(t *testing.T) (*infrastructure.Postgres, *pgxpool.Pool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, sql := range []string{"DROP TABLE IF EXISTS highlights", string(schema), outbox, "DELETE FROM outbox_events WHERE topic LIKE 'highlight.%'"} {
+	for _, sql := range []string{"DROP TABLE IF EXISTS highlights", string(schema), outbox, "ALTER TABLE outbox_events ADD COLUMN IF NOT EXISTS trace_headers JSONB", "DELETE FROM outbox_events WHERE topic LIKE 'events.test.highlight.%'"} {
 		if _, err := pool.Exec(ctx, sql); err != nil {
 			t.Fatal(err)
 		}
 	}
-	repo, err := infrastructure.NewPostgres(pool)
+	repo, err := infrastructure.NewPostgres(pool, "events.test.")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +53,7 @@ func TestAHighlightIsSavedWithItsEventsAndListedByScope(t *testing.T) {
 	page := 3
 	made, err := domain.Mark("h1", "alice", domain.Passage{Target: "kaiin:resource/r1", Quote: domain.Quote{Exact: "la clause", Prefix: "voir ", Suffix: " trois"},
 		Place: domain.Place{Page: &page, Rects: []domain.Rect{{X: 0.1, Y: 0.1, W: 0.3, H: 0.02}}}},
-		domain.Marking{Color: "green", Tags: []string{"t-cite"}, Container: "kaiin:note/n1"}, time.Now().UTC())
+		domain.Marking{Color: "green", Note: "secret-annotation", Tags: []string{"t-cite"}, Container: "kaiin:note/n1"}, time.Now().UTC())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,12 +70,12 @@ func TestAHighlightIsSavedWithItsEventsAndListedByScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := loaded.State()
-	if s.Quote.Prefix != "voir " || *s.Place.Page != 3 || len(s.Place.Rects) != 1 || s.Tags[0] != "t-cite" || s.Container != "kaiin:note/n1" {
+	if s.Quote.Prefix != "voir " || s.Note != "secret-annotation" || *s.Place.Page != 3 || len(s.Place.Rects) != 1 || s.Tags[0] != "t-cite" || s.Container != "kaiin:note/n1" {
 		t.Fatalf("loaded %+v", s)
 	}
 
-	color := "pink"
-	if err := loaded.Annotate("alice", domain.Change{Color: &color}, time.Now().UTC()); err != nil {
+	color, later := "pink", "later-secret-note"
+	if err := loaded.Annotate("alice", domain.Change{Color: &color, Note: &later}, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.Save(ctx, loaded); err != nil {
@@ -110,6 +111,19 @@ func TestAHighlightIsSavedWithItsEventsAndListedByScope(t *testing.T) {
 		}
 	}
 
+	shared, _ := repo.Load(ctx, "h1")
+	_ = shared.Keep("alice", "kaiin:note/n1", true, time.Now().UTC())
+	if err := repo.Save(domain.ForAudit(ctx, shared), shared); err != nil {
+		t.Fatal(err)
+	}
+	var mark string
+	if err := pool.QueryRow(ctx, "SELECT coalesce(trace_headers->>'Nakr-Audit', '') FROM outbox_events WHERE topic = 'events.test.highlight.kept' ORDER BY id DESC LIMIT 1").Scan(&mark); err != nil || mark != "true" {
+		t.Fatalf("shared keep audit mark %q, %v", mark, err)
+	}
+	if err := pool.QueryRow(ctx, "SELECT count(*)::text FROM outbox_events WHERE topic LIKE 'events.test.highlight.%' AND trace_headers IS NOT NULL").Scan(&mark); err != nil || mark != "1" {
+		t.Fatalf("audit marks %q, %v", mark, err)
+	}
+
 	if err := made.Erase("alice", time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
@@ -123,13 +137,18 @@ func TestAHighlightIsSavedWithItsEventsAndListedByScope(t *testing.T) {
 	}
 
 	var topics []string
-	rows, _ := pool.Query(ctx, "SELECT topic FROM outbox_events WHERE topic LIKE 'highlight.%' ORDER BY id")
+	rows, _ := pool.Query(ctx, "SELECT topic, payload::text FROM outbox_events WHERE topic LIKE 'events.test.highlight.%' ORDER BY id")
 	for rows.Next() {
-		var topic string
-		_ = rows.Scan(&topic)
+		var topic, payload string
+		_ = rows.Scan(&topic, &payload)
 		topics = append(topics, topic)
+		for _, private := range []string{"la clause", "voir ", "secret-annotation", "later-secret-note", "t-cite", "rects", "green", "pink"} {
+			if strings.Contains(payload, private) {
+				t.Errorf("%s carries %q onto the bus: %s", topic, private, payload)
+			}
+		}
 	}
-	want := []string{"highlight.made", "highlight.made", "highlight.annotated", "highlight.erased"}
+	want := []string{"events.test.highlight.made", "events.test.highlight.made", "events.test.highlight.annotated", "events.test.highlight.kept", "events.test.highlight.erased"}
 	if len(topics) != len(want) {
 		t.Fatalf("outbox %v, want %v", topics, want)
 	}

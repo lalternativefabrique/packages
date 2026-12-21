@@ -188,6 +188,25 @@ func (w *world) register(sc *godog.ScenarioContext) {
 		if made := w.store.Events()[0].(highlight.Made); made.Container != container || made.Target != "kaiin:resource/r1" {
 			return fmt.Errorf("made %+v", made)
 		}
+		for _, e := range w.store.Events() {
+			raw, _ := json.Marshal(e)
+			if strings.Contains(string(raw), "pour la note") {
+				return fmt.Errorf("%s carries the passage: %s", e.(ddd.EventPayload).EventKind(), raw)
+			}
+		}
+		return nil
+	})
+	sc.Step(`^the events marked for audit are "([^"]*)"$`, func(kinds string) error {
+		var got []string
+		headers := w.store.Headers()
+		for i, e := range w.store.Events() {
+			if headers[i]["Nakr-Audit"] == "true" {
+				got = append(got, e.(ddd.EventPayload).EventKind())
+			}
+		}
+		if strings.Join(got, ", ") != kinds {
+			return fmt.Errorf("audited %v", got)
+		}
 		return nil
 	})
 	sc.Step(`^"([^"]*)" (sees|does not see) that highlight through the access service$`, func(p, verb string) error {

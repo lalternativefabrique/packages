@@ -25,7 +25,10 @@ var (
 	_ domain.Views      = (*Postgres)(nil)
 )
 
-func NewPostgres(pool *pgxpool.Pool) (*Postgres, error) {
+// NewPostgres keeps highlights in pool; their events leave on subjects
+// under topicPrefix, the host's own (e.g. "events.nakr."). The host's
+// outbox_events table holds a trace_headers JSONB column for the audit mark.
+func NewPostgres(pool *pgxpool.Pool, topicPrefix string) (*Postgres, error) {
 	store, err := pgstate.New[string, *domain.Highlight](pool, pgstate.Mapping[string, *domain.Highlight]{
 		Table:     table,
 		Columns:   columns,
@@ -48,7 +51,7 @@ func NewPostgres(pool *pgxpool.Pool) (*Postgres, error) {
 			s.ID = id
 			return domain.Rehydrate(s, 0), nil
 		},
-	}, pgstate.WithTopic(domain.Topic))
+	}, pgstate.WithTopic(domain.Topic(topicPrefix)), pgstate.WithHeaders(domain.Headers))
 	if err != nil {
 		return nil, err
 	}
