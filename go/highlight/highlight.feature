@@ -91,15 +91,25 @@ Feature: A highlight is one object, the same everywhere
     And "bob" does not see that highlight through the access service
 
   Scenario: the audit journal hears only what is shared
-    Given "alice" highlights "piste" on "kaiin:resource/r1" kept in "newsroom:investigation/i1"
+    Given the investigation "newsroom:investigation/i1" belongs to the organization "org-1"
+    And "alice" highlights "piste" on "kaiin:resource/r1" kept in "newsroom:investigation/i1"
     When "alice" takes that highlight out of its container
     And "alice" shares that highlight in "newsroom:investigation/i1"
     And "alice" takes that highlight out of its container
     And "alice" erases that highlight
     Then the events marked for audit are "highlight.kept, highlight.unkept"
+    And each audited event names "org-1", "alice" and "newsroom:investigation/i1" without the passage or the page
 
   Scenario: erasing a shared highlight is audited
-    Given "alice" highlights "piste" on "kaiin:resource/r1" kept in "newsroom:investigation/i1"
+    Given the investigation "newsroom:investigation/i1" belongs to the organization "org-1"
+    And "alice" highlights "piste" on "kaiin:resource/r1" kept in "newsroom:investigation/i1"
     And "alice" shares that highlight in "newsroom:investigation/i1"
     When "alice" erases that highlight
     Then the events marked for audit are "highlight.kept, highlight.erased"
+    And each audited event names "org-1", "alice" and "newsroom:investigation/i1" without the passage or the page
+
+  Scenario: a container outside any organization has no journal to hear it
+    Given "alice" highlights "piste" on "kaiin:resource/r1" kept in "newsroom:investigation/i1"
+    And "alice" shares that highlight in "newsroom:investigation/i1"
+    When "alice" erases that highlight
+    Then the events marked for audit are ""

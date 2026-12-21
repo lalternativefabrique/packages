@@ -41,7 +41,11 @@ func (h *Handler) Handle(ctx context.Context, cmd Command) (Result, error) {
 	if err := hl.Keep(cmd.Person, cmd.Container, cmd.Shared, time.Now().UTC()); err != nil {
 		return Result{}, err
 	}
-	if err := h.repo.Save(domain.ForAudit(ctx, hl), hl); err != nil {
+	audited, err := domain.ForAudit(ctx, hl, h.containers, cmd.Person)
+	if err != nil {
+		return Result{}, err
+	}
+	if err := h.repo.Save(audited, hl); err != nil {
 		return Result{}, err
 	}
 	return Result{Highlight: hl.State()}, nil

@@ -37,6 +37,9 @@ type Containers interface {
 	SharesAll(ctx context.Context, container string) (bool, error)
 	// Of lists the containers person reads whose highlights they may see.
 	Of(ctx context.Context, person string) ([]string, error)
+	// OrganizationOf is the organization whose audit journal hears what is
+	// shared in container; empty when it belongs to none.
+	OrganizationOf(ctx context.Context, container string) (string, error)
 }
 
 // Visible tells whether person sees the highlight: its author always, the

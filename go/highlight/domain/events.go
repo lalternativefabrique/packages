@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 )
 
@@ -61,46 +62,72 @@ func Topic(prefix string) func(eventType string) string {
 	return func(eventType string) string { return prefix + eventType }
 }
 
-// AuditHeader marks the events an organization's audit journal keeps (ADR
+// The headers that mark an event for an organization's audit journal (ADR
 // 0074 of Nakr): only what moves a highlight into or out of a shared
-// container, or erases a shared one, never what stays private.
-const AuditHeader = "Nakr-Audit"
+// container, or erases a shared one, never what stays private, and never
+// its words or the page it marks.
+const (
+	AuditHeader             = "Nakr-Audit"
+	AuditOrganizationHeader = "Nakr-Audit-Organization"
+	AuditActorHeader        = "Nakr-Audit-Actor"
+	AuditObjectHeader       = "Nakr-Audit-Object"
+	AuditDetailHeader       = "Nakr-Audit-Detail"
+)
 
-// Audited tells whether the events h is about to save belong in the audit journal.
-func (h *Highlight) Audited() bool {
+// AuditedContainer is the shared container the events h is about to save
+// move it into or out of, or erase it from; empty when they stay private.
+func (h *Highlight) AuditedContainer() string {
 	for _, env := range h.Uncommitted() {
 		switch e := env.Payload.(type) {
 		case Kept:
-			if e.Shared || e.WasShared {
-				return true
+			if e.Shared {
+				return e.Container
+			}
+			if e.WasShared {
+				return e.From
 			}
 		case Unkept:
 			if e.WasShared {
-				return true
+				return e.Container
 			}
 		case Erased:
 			if e.WasShared {
-				return true
+				return e.Container
 			}
 		}
 	}
-	return false
+	return ""
 }
 
 type auditKey struct{}
 
-// ForAudit marks ctx so the save it carries puts AuditHeader on its events.
-func ForAudit(ctx context.Context, h *Highlight) context.Context {
-	if !h.Audited() {
-		return ctx
+// ForAudit marks ctx so the save it carries puts the audit headers on its
+// events: actor is the person, from their verified token. A container that
+// belongs to no organization has no journal, and nothing is marked.
+func ForAudit(ctx context.Context, h *Highlight, c Containers, actor string) (context.Context, error) {
+	container := h.AuditedContainer()
+	if container == "" {
+		return ctx, nil
 	}
-	return context.WithValue(ctx, auditKey{}, true)
+	org, err := c.OrganizationOf(ctx, container)
+	if err != nil || org == "" {
+		return ctx, err
+	}
+	detail, err := json.Marshal(map[string]string{"highlight": h.ID()})
+	if err != nil {
+		return ctx, err
+	}
+	return context.WithValue(ctx, auditKey{}, map[string]string{
+		AuditHeader:             "true",
+		AuditOrganizationHeader: org,
+		AuditActorHeader:        actor,
+		AuditObjectHeader:       container,
+		AuditDetailHeader:       string(detail),
+	}), nil
 }
 
 // Headers are the outbox headers a save under ctx carries.
 func Headers(ctx context.Context) map[string]string {
-	if audited, _ := ctx.Value(auditKey{}).(bool); audited {
-		return map[string]string{AuditHeader: "true"}
-	}
-	return nil
+	headers, _ := ctx.Value(auditKey{}).(map[string]string)
+	return headers
 }
