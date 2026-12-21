@@ -106,6 +106,20 @@ func (m *Memory) Find(_ context.Context, ids []string) ([]domain.State, error) {
 	return out, nil
 }
 
+func (m *Memory) TagUses(_ context.Context, author string) (map[string]int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]int{}
+	for _, id := range m.ids {
+		if s := m.kept[id].state; s.Author == author {
+			for _, tag := range s.Tags {
+				out[tag]++
+			}
+		}
+	}
+	return out, nil
+}
+
 func (m *Memory) List(_ context.Context, f domain.Filter) ([]domain.State, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

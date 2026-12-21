@@ -19,6 +19,7 @@ import (
 	"github.com/lalternative/packages/go/highlight/application/mark"
 	"github.com/lalternative/packages/go/highlight/application/on_targets"
 	"github.com/lalternative/packages/go/highlight/application/retag"
+	"github.com/lalternative/packages/go/highlight/application/tag_uses"
 	"github.com/lalternative/packages/go/highlight/application/tagged"
 	"github.com/lalternative/packages/go/highlight/application/visible"
 	"github.com/lalternative/packages/go/highlight/domain"
@@ -77,8 +78,16 @@ func New(repo domain.Repository, views domain.Views, containers Containers, pers
 	cqrs.RegisterQueryHandler[in_container.Query, in_container.Result](queries, in_container.NewHandler(views, containers))
 	cqrs.RegisterQueryHandler[highlighted_pages.Query, highlighted_pages.Result](queries, highlighted_pages.NewHandler(views, containers))
 	cqrs.RegisterQueryHandler[tagged.Query, tagged.Result](queries, tagged.NewHandler(views))
+	cqrs.RegisterQueryHandler[tag_uses.Query, tag_uses.Result](queries, tag_uses.NewHandler(views))
 	cqrs.RegisterQueryHandler[visible.Query, visible.Result](queries, visible.NewHandler(repo, containers))
 	return &Service{commands: commands, queries: queries, views: views, person: person}
+}
+
+// TagUses is how many of the person's highlights carry each of their tags,
+// by tag id.
+func (s *Service) TagUses(ctx context.Context, person string) (map[string]int, error) {
+	res, err := cqrs.Ask[tag_uses.Query, tag_uses.Result](ctx, s.queries, tag_uses.Query{Person: person})
+	return res.Uses, err
 }
 
 // TagDeleted drops a person's deleted tag from their highlights.

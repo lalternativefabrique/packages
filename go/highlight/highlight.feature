@@ -74,6 +74,14 @@ Feature: A highlight is one object, the same everywhere
     When "alice" deletes the tag "t-cite"
     Then "alice" finds 0 passages tagged "t-cite"
 
+  Scenario: a tag counts only its owner's passages
+    Given "alice" highlights "à citer" on "kaiin:resource/r1" tagged "t-cite"
+    And "alice" highlights "à relire" on "kaiin:resource/r2" tagged "t-cite"
+    And "bob" highlights "à citer aussi" on "kaiin:resource/r1" tagged "t-cite"
+    Then "alice" counts 2 passages on the tag "t-cite"
+    And "bob" counts 1 passage on the tag "t-cite"
+    And "carol" counts 0 passages on the tag "t-cite"
+
   Scenario: another person's tag event leaves my highlights as they are
     Given "alice" highlights "à citer" on "kaiin:resource/r1" tagged "t-cite"
     When "bob" deletes the tag "t-cite"

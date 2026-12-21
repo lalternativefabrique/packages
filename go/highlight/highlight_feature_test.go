@@ -176,6 +176,16 @@ func (w *world) register(sc *godog.ScenarioContext) {
 		w.call(p, http.MethodGet, "/highlights/tagged/"+tag, nil)
 		return w.count(n)
 	})
+	sc.Step(`^"([^"]*)" counts (\d+) passages? on the tag "([^"]*)"$`, func(p string, n int, tag string) error {
+		uses, err := w.service.TagUses(context.Background(), p)
+		if err != nil {
+			return err
+		}
+		if uses[tag] != n {
+			return fmt.Errorf("tag %s counts %d passages, want %d", tag, uses[tag], n)
+		}
+		return nil
+	})
 	sc.Step(`^"([^"]*)" merges the tag "([^"]*)" into "([^"]*)"$`, func(p, from, into string) error {
 		return w.service.TagMerged(context.Background(), p, from, into)
 	})
