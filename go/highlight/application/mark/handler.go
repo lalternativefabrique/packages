@@ -31,11 +31,11 @@ func NewHandler(repo domain.Repository, containers domain.Containers) *Handler {
 }
 
 func (h *Handler) Handle(ctx context.Context, cmd Command) (Result, error) {
-	if err := domain.MayKeepIn(ctx, h.containers, cmd.Person, cmd.Marking.Container); err != nil {
-		return Result{}, err
-	}
 	hl, err := domain.Mark(uuid.NewString(), cmd.Person, cmd.Passage, cmd.Marking, time.Now().UTC())
 	if err != nil {
+		return Result{}, err
+	}
+	if err := domain.MayKeepIn(ctx, h.containers, cmd.Person, cmd.Marking.Container, hl.State().Target); err != nil {
 		return Result{}, err
 	}
 	if err := h.repo.Save(ctx, hl); err != nil {

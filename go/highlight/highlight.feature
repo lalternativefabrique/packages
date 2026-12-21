@@ -41,6 +41,16 @@ Feature: A highlight is one object, the same everywhere
     Then "bob" sees 1 highlight on "kaiin:resource/r1"
     And "carol" sees 0 highlights on "kaiin:resource/r1"
 
+  Scenario: an investigation keeps only passages of what it files
+    Given the investigation "newsroom:investigation/i1" files "kaiin:resource/r1"
+    When "alice" highlights "hors dossier" on "kaiin:resource/r2" kept in "newsroom:investigation/i1"
+    Then the answer is 422 "held"
+    When "alice" highlights "à part" on "kaiin:resource/r2"
+    And "alice" tries to share that highlight in "newsroom:investigation/i1"
+    Then the answer is 422 "held"
+    When "alice" highlights "dans le dossier" on "kaiin:resource/r1" kept in "newsroom:investigation/i1"
+    Then the answer is 201
+
   Scenario: nobody keeps a highlight in a container they do not read
     When "carol" highlights "intrus" on "kaiin:resource/r1" kept in "kaiin:note/n1"
     Then the answer is 422 "container"

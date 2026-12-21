@@ -33,6 +33,12 @@ type containers struct {
 	readers   map[string][]string
 	sharesAll map[string]bool
 	orgs      map[string]string
+	files     map[string][]string
+}
+
+func (c *containers) Holds(_ context.Context, _, container, target string) (bool, error) {
+	files, filing := c.files[container]
+	return !filing || slices.Contains(files, target), nil
 }
 
 func (c *containers) OrganizationOf(_ context.Context, container string) (string, error) {
@@ -69,7 +75,7 @@ type world struct {
 
 func (w *world) reset(ctx context.Context, _ *godog.Scenario) (context.Context, error) {
 	w.store = infrastructure.NewMemory()
-	w.containers = &containers{readers: map[string][]string{}, sharesAll: map[string]bool{}, orgs: map[string]string{}}
+	w.containers = &containers{readers: map[string][]string{}, sharesAll: map[string]bool{}, orgs: map[string]string{}, files: map[string][]string{}}
 	w.service = highlight.New(w.store, w.store, w.containers, func(c echo.Context) string { return c.Request().Header.Get("X-Person") })
 	w.server = echo.New()
 	w.service.RegisterRoutes(w.server.Group(""))
@@ -104,6 +110,9 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	})
 	sc.Given(`^"([^"]*)" and "([^"]*)" read the investigation "([^"]*)" which shows only shared highlights$`, func(a, b, c string) {
 		w.containers.readers[c] = append(w.containers.readers[c], a, b)
+	})
+	sc.Given(`^the investigation "([^"]*)" files "([^"]*)"$`, func(c, t string) {
+		w.containers.files[c] = append(w.containers.files[c], t)
 	})
 	sc.Step(`^"([^"]*)" highlights "([^"]*)" on page (\d+) of "([^"]*)" in "([^"]*)"$`, func(p, q string, page int, t, color string) {
 		w.call(p, http.MethodPost, "/highlights", highlight.MarkRequest{Target: t, Quote: highlight.QuoteDTO{Exact: q}, Color: color,
@@ -157,6 +166,9 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	sc.Step(`^"([^"]*)" shares that highlight in "([^"]*)"$`, func(p, c string) error {
 		w.call(p, http.MethodPut, "/highlights/"+w.last+"/container", highlight.KeepRequest{Container: c, Shared: true})
 		return w.answer(200)
+	})
+	sc.Step(`^"([^"]*)" tries to share that highlight in "([^"]*)"$`, func(p, c string) {
+		w.call(p, http.MethodPut, "/highlights/"+w.last+"/container", highlight.KeepRequest{Container: c, Shared: true})
 	})
 	sc.Step(`^"([^"]*)" takes that highlight out of its container$`, func(p string) error {
 		w.call(p, http.MethodPut, "/highlights/"+w.last+"/container", highlight.KeepRequest{})

@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"regexp"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/lalternativefabrique/eventkit/pkg/pgstate"
@@ -11,12 +13,15 @@ import (
 	"github.com/lalternative/packages/go/highlight/domain"
 )
 
-const table = "highlights"
+const defaultTable = "highlights"
+
+var tableName = regexp.MustCompile(`^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$`)
 
 var columns = []string{"author", "target", "quote", "place", "color", "note", "tags", "container", "shared", "created_at", "updated_at"}
 
 type Postgres struct {
 	pool  *pgxpool.Pool
+	table string
 	store *pgstate.Store[string, *domain.Highlight]
 }
 
@@ -29,6 +34,15 @@ var (
 // under topicPrefix, the host's own (e.g. "events.nakr."). The host's
 // outbox_events table holds a trace_headers JSONB column for the audit mark.
 func NewPostgres(pool *pgxpool.Pool, topicPrefix string) (*Postgres, error) {
+	return NewPostgresIn(pool, defaultTable, topicPrefix)
+}
+
+// NewPostgresIn keeps highlights in table, such as "newsroom.highlights" for
+// a server mounting the package a second time with a store of its own.
+func NewPostgresIn(pool *pgxpool.Pool, table, topicPrefix string) (*Postgres, error) {
+	if !tableName.MatchString(table) {
+		return nil, fmt.Errorf("highlight: %q is not a table name", table)
+	}
 	store, err := pgstate.New[string, *domain.Highlight](pool, pgstate.Mapping[string, *domain.Highlight]{
 		Table:     table,
 		Columns:   columns,
@@ -55,7 +69,7 @@ func NewPostgres(pool *pgxpool.Pool, topicPrefix string) (*Postgres, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Postgres{pool: pool, store: store}, nil
+	return &Postgres{pool: pool, table: table, store: store}, nil
 }
 
 func scanState(scan func(dest ...any) error) (domain.State, error) {
@@ -96,17 +110,16 @@ func conflict(err error) error {
 	return err
 }
 
-const selectColumns = `SELECT id, author, target, quote, place, color, note, tags, container, shared, created_at, updated_at FROM highlights`
+const selectColumns = `SELECT id, author, target, quote, place, color, note, tags, container, shared, created_at, updated_at FROM `
 
 func (r *Postgres) Find(ctx context.Context, ids []string) ([]domain.State, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	return r.query(ctx, selectColumns+` WHERE id = ANY($1::text[]) ORDER BY created_at`, ids)
+	return r.query(ctx, selectColumns+r.table+` WHERE id = ANY($1::text[]) ORDER BY created_at`, ids)
 }
 
-const listQuery = `SELECT id, author, target, quote, place, color, note, tags, container, shared, created_at, updated_at
-	FROM highlights
+const listWhere = `
 	WHERE (author = $1::text OR container = ANY($2::text[]))
 	  AND ($3::text = '' OR target = $3::text)
 	  AND (NOT $4::bool OR target LIKE 'web:page/%')
@@ -114,7 +127,7 @@ const listQuery = `SELECT id, author, target, quote, place, color, note, tags, c
 	ORDER BY created_at`
 
 func (r *Postgres) TagUses(ctx context.Context, author string) (map[string]int, error) {
-	rows, err := r.pool.Query(ctx, `SELECT tag, count(*)::int FROM highlights, unnest(tags) AS tag WHERE author = $1 GROUP BY tag`, author)
+	rows, err := r.pool.Query(ctx, `SELECT tag, count(*)::int FROM `+r.table+`, unnest(tags) AS tag WHERE author = $1 GROUP BY tag`, author)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +149,7 @@ func (r *Postgres) List(ctx context.Context, f domain.Filter) ([]domain.State, e
 	if containers == nil {
 		containers = []string{}
 	}
-	return r.query(ctx, listQuery, f.Author, containers, f.Target, f.WebPages, f.Tag)
+	return r.query(ctx, selectColumns+r.table+listWhere, f.Author, containers, f.Target, f.WebPages, f.Tag)
 }
 
 func (r *Postgres) query(ctx context.Context, sql string, args ...any) ([]domain.State, error) {
