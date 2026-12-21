@@ -1,0 +1,12 @@
+[
+  {"in": "https://example.org/rapport", "out": "https://example.org/rapport"},
+  {"in": "https://Example.ORG/rapport#tableau", "out": "https://example.org/rapport"},
+  {"in": "  https://example.org/rapport  ", "out": "https://example.org/rapport"},
+  {"in": "https://example.org/article?id=42", "out": "https://example.org/article?id=42"},
+  {"in": "https://example.org/article?id=42&utm_source=x&UTM_Medium=y", "out": "https://example.org/article?id=42"},
+  {"in": "https://example.org/article?fbclid=abc&id=42&gclid=def", "out": "https://example.org/article?id=42"},
+  {"in": "https://example.org/article?utm_source=x", "out": "https://example.org/article"},
+  {"in": "https://example.org/a?b=1&a=2", "out": "https://example.org/a?b=1&a=2"},
+  {"in": "http://example.org:8080/x?", "out": "http://example.org:8080/x"},
+  {"in": "https://example.org/caf%C3%A9?q=un+mot#haut", "out": "https://example.org/caf%C3%A9?q=un+mot"}
+]
