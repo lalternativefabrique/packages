@@ -181,6 +181,47 @@ type orgContainers map[string]string
 func (orgContainers) Reads(context.Context, string, string) (bool, error) { return true, nil }
 func (orgContainers) SharesAll(context.Context, string) (bool, error)     { return true, nil }
 func (orgContainers) Of(context.Context, string) ([]string, error)        { return nil, nil }
+func (orgContainers) Holds(context.Context, string, string, string) (bool, error) {
+	return true, nil
+}
 func (o orgContainers) OrganizationOf(_ context.Context, c string) (string, error) {
 	return o[c], nil
+}
+
+func TestAServerKeepsItsHighlightsInATableOfItsOwn(t *testing.T) {
+	_, pool := store(t)
+	ctx := context.Background()
+	schema, err := os.ReadFile("../migrations/001_highlights.up.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := strings.NewReplacer("highlights (", "elsewhere.highlights (", "highlights_", "elsewhere_highlights_").Replace(string(schema))
+	for _, sql := range []string{"DROP SCHEMA IF EXISTS elsewhere CASCADE", "CREATE SCHEMA elsewhere", own} {
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DROP SCHEMA IF EXISTS elsewhere CASCADE") })
+	repo, err := infrastructure.NewPostgresIn(pool, "elsewhere.highlights", "events.test.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept, _ := domain.Mark("h-own", "alice", domain.Passage{Target: "kaiin:resource/r1", Quote: domain.Quote{Exact: "piste"}},
+		domain.Marking{Tags: []string{"t-own"}, Container: "newsroom:investigation/i1"}, time.Now().UTC())
+	if err := repo.Save(ctx, kept); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := repo.List(ctx, domain.Filter{Containers: []string{"newsroom:investigation/i1"}}); len(got) != 1 {
+		t.Fatalf("own table lists %d", len(got))
+	}
+	if uses, _ := repo.TagUses(ctx, "alice"); uses["t-own"] != 1 {
+		t.Fatalf("own table counts %v", uses)
+	}
+	var shared int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM highlights WHERE id = 'h-own'").Scan(&shared); err != nil || shared != 0 {
+		t.Fatalf("shared table holds %d (%v)", shared, err)
+	}
+	if _, err := infrastructure.NewPostgresIn(pool, "highlights; DROP TABLE x", "events.test."); err == nil {
+		t.Fatal("a table name that is not one is accepted")
+	}
 }

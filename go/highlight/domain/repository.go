@@ -42,6 +42,10 @@ type Containers interface {
 	// OrganizationOf is the organization whose audit journal hears what is
 	// shared in container; empty when it belongs to none.
 	OrganizationOf(ctx context.Context, container string) (string, error)
+	// Holds tells whether container, as person reads it, holds target, the
+	// object a highlight kept in it marks; an investigation keeps only
+	// passages of what it files.
+	Holds(ctx context.Context, person, container, target string) (bool, error)
 }
 
 // Visible tells whether person sees the highlight: its author always, the
@@ -106,7 +110,7 @@ func Seen(ctx context.Context, c Containers, all []State, person string) ([]Stat
 
 // MayKeepIn tells whether person may keep a highlight in container; no
 // container is always allowed.
-func MayKeepIn(ctx context.Context, c Containers, person, container string) error {
+func MayKeepIn(ctx context.Context, c Containers, person, container, target string) error {
 	if container == "" {
 		return nil
 	}
@@ -116,6 +120,13 @@ func MayKeepIn(ctx context.Context, c Containers, person, container string) erro
 	}
 	if !reads {
 		return ErrContainer
+	}
+	holds, err := c.Holds(ctx, person, container, target)
+	if err != nil {
+		return err
+	}
+	if !holds {
+		return ErrNotHeld
 	}
 	return nil
 }

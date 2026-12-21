@@ -173,7 +173,7 @@ func fail(err error) error {
 		return echo.NewHTTPError(http.StatusConflict, "conflict")
 	}
 	for code, e := range map[string]error{
-		"target": domain.ErrTarget, "container": domain.ErrContainer, "quote": domain.ErrQuote, "color": domain.ErrColor,
+		"target": domain.ErrTarget, "container": domain.ErrContainer, "held": domain.ErrNotHeld, "quote": domain.ErrQuote, "color": domain.ErrColor,
 		"note": domain.ErrNote, "tags": domain.ErrTags, "place": domain.ErrPlace,
 	} {
 		if errors.Is(err, e) {

@@ -23,6 +23,7 @@ var (
 	ErrForbidden = errors.New("only its author changes a highlight")
 	ErrTarget    = errors.New("a highlight marks an object named by its address")
 	ErrContainer = errors.New("a highlight is kept in a container the person may read")
+	ErrNotHeld   = errors.New("a highlight is kept in a container that holds what it marks")
 	ErrQuote     = errors.New("a highlight holds 1 to 5000 characters of what it marks")
 	ErrColor     = errors.New("unknown highlight color")
 	ErrNote      = errors.New("a highlight's note holds at most 2000 characters")

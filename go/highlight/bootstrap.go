@@ -67,6 +67,17 @@ func Start(pool *pgxpool.Pool, topicPrefix string, containers Containers, person
 	return New(repo, repo, containers, person), nil
 }
 
+// StartIn is Start with the highlights kept in table of the host's database,
+// for a server that keeps its own apart, as a newsroom keeps its
+// investigations' highlights in its own schema.
+func StartIn(pool *pgxpool.Pool, table, topicPrefix string, containers Containers, person PersonOf) (*Service, error) {
+	repo, err := infrastructure.NewPostgresIn(pool, table, topicPrefix)
+	if err != nil {
+		return nil, err
+	}
+	return New(repo, repo, containers, person), nil
+}
+
 func New(repo domain.Repository, views domain.Views, containers Containers, person PersonOf) *Service {
 	commands, queries := cqrs.NewCommandRouter(), cqrs.NewQueryRouter()
 	cqrs.RegisterCommandHandler[mark.Command, mark.Result](commands, mark.NewHandler(repo, containers))

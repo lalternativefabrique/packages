@@ -35,7 +35,7 @@ func (h *Handler) Handle(ctx context.Context, cmd Command) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	if err := domain.MayKeepIn(ctx, h.containers, cmd.Person, cmd.Container); err != nil {
+	if err := domain.MayKeepIn(ctx, h.containers, cmd.Person, cmd.Container, hl.State().Target); err != nil {
 		return Result{}, err
 	}
 	if err := hl.Keep(cmd.Person, cmd.Container, cmd.Shared, time.Now().UTC()); err != nil {
