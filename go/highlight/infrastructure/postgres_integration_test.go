@@ -60,7 +60,7 @@ func TestAHighlightIsSavedWithItsEventsAndListedByScope(t *testing.T) {
 	if err := repo.Save(ctx, made); err != nil {
 		t.Fatal(err)
 	}
-	web, _ := domain.Mark("h2", "bob", domain.Passage{Target: "web:page/https://example.org/a", Quote: domain.Quote{Exact: "x"}}, domain.Marking{}, time.Now().UTC())
+	web, _ := domain.Mark("h2", "bob", domain.Passage{Target: domain.WebPage("https://example.org/a"), Quote: domain.Quote{Exact: "x"}}, domain.Marking{}, time.Now().UTC())
 	if err := repo.Save(ctx, web); err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestAHighlightIsSavedWithItsEventsAndListedByScope(t *testing.T) {
 		"by container":           {domain.Filter{Containers: []string{"kaiin:note/n1"}}, 1},
 		"by tag":                 {domain.Filter{Author: "alice", Tag: "t-cite"}, 1},
 		"web pages only":         {domain.Filter{Author: "alice", WebPages: true}, 0},
-		"a page":                 {domain.Filter{Author: "bob", Target: "web:page/https://example.org/a"}, 1},
+		"a page":                 {domain.Filter{Author: "bob", Target: domain.WebPage("https://example.org/a")}, 1},
 		"either scope":           {domain.Filter{Author: "bob", Containers: []string{"kaiin:note/n1"}}, 2},
 	} {
 		got, err := repo.List(ctx, c.f)
@@ -109,6 +109,11 @@ func TestAHighlightIsSavedWithItsEventsAndListedByScope(t *testing.T) {
 		if len(got) != c.want {
 			t.Errorf("%s: %d, want %d", name, len(got), c.want)
 		}
+	}
+
+	found, err := repo.Find(ctx, []string{"h2", "missing", "h1"})
+	if err != nil || len(found) != 2 {
+		t.Fatalf("find %d, %v", len(found), err)
 	}
 
 	shared, _ := repo.Load(ctx, "h1")

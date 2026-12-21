@@ -94,6 +94,18 @@ func (m *Memory) Events() []any {
 	return slices.Clone(m.events)
 }
 
+func (m *Memory) Find(_ context.Context, ids []string) ([]domain.State, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []domain.State
+	for _, id := range ids {
+		if k, ok := m.kept[id]; ok {
+			out = append(out, k.state)
+		}
+	}
+	return out, nil
+}
+
 func (m *Memory) List(_ context.Context, f domain.Filter) ([]domain.State, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

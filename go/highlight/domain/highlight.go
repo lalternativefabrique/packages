@@ -240,8 +240,29 @@ func (h *Highlight) Retag(from, into string, now time.Time) error {
 // IsWebPage tells whether target names a page of the web.
 func IsWebPage(target string) bool { return strings.HasPrefix(target, webPage) }
 
-// WebPage is the address of the web page url shows.
-func WebPage(raw string) string { return webPage + PageRef(raw) }
+// WebPage is the address of the web page url shows: its PageRef as one
+// escaped path segment, as every address path is (ADR 0062 of Nakr).
+func WebPage(raw string) string { return webPage + url.PathEscape(PageRef(raw)) }
+
+// PageOf is the PageRef a web page address names.
+func PageOf(target string) string {
+	ref, _ := url.PathUnescape(strings.TrimPrefix(target, webPage))
+	return ref
+}
+
+// webPageOf reads the page after "web:page/", sent either as one escaped
+// segment or as the URL itself.
+func webPageOf(target string) string {
+	rest := strings.TrimPrefix(target, webPage)
+	if strings.Contains(rest, "://") {
+		return rest
+	}
+	ref, err := url.PathUnescape(rest)
+	if err != nil {
+		return rest
+	}
+	return ref
+}
 
 // PageRef is the page a web address shows: the same page whatever its
 // fragment points at or which share brought the reader there. Studio applies
@@ -274,12 +295,12 @@ func tracker(key string) bool {
 func cleanTarget(target string) (string, error) {
 	target = strings.TrimSpace(target)
 	if IsWebPage(target) {
-		ref := PageRef(strings.TrimPrefix(target, webPage))
+		ref := PageRef(webPageOf(target))
 		u, err := url.Parse(ref)
 		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 			return "", ErrTarget
 		}
-		target = webPage + ref
+		target = WebPage(ref)
 	}
 	if !address(target) {
 		return "", ErrTarget
@@ -422,7 +443,7 @@ func (h *Highlight) Apply(env ddd.EventEnvelope[string]) error {
 func Normalize(target string) string {
 	target = strings.TrimSpace(target)
 	if IsWebPage(target) {
-		return WebPage(strings.TrimPrefix(target, webPage))
+		return WebPage(webPageOf(target))
 	}
 	return target
 }
