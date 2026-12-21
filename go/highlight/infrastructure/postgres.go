@@ -113,6 +113,24 @@ const listQuery = `SELECT id, author, target, quote, place, color, note, tags, c
 	  AND ($5::text = '' OR $5::text = ANY(tags))
 	ORDER BY created_at`
 
+func (r *Postgres) TagUses(ctx context.Context, author string) (map[string]int, error) {
+	rows, err := r.pool.Query(ctx, `SELECT tag, count(*)::int FROM highlights, unnest(tags) AS tag WHERE author = $1 GROUP BY tag`, author)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var tag string
+		var n int
+		if err := rows.Scan(&tag, &n); err != nil {
+			return nil, err
+		}
+		out[tag] = n
+	}
+	return out, rows.Err()
+}
+
 func (r *Postgres) List(ctx context.Context, f domain.Filter) ([]domain.State, error) {
 	containers := f.Containers
 	if containers == nil {

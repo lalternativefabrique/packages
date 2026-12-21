@@ -90,6 +90,14 @@ func TestAHighlightIsSavedWithItsEventsAndListedByScope(t *testing.T) {
 		t.Fatalf("stale save: %v", err)
 	}
 
+	uses, err := repo.TagUses(ctx, "alice")
+	if err != nil || len(uses) != 1 || uses["t-cite"] != 1 {
+		t.Fatalf("alice's tag uses %v, %v", uses, err)
+	}
+	if uses, _ := repo.TagUses(ctx, "bob"); len(uses) != 0 {
+		t.Fatalf("bob's tag uses %v", uses)
+	}
+
 	for name, c := range map[string]struct {
 		f    domain.Filter
 		want int

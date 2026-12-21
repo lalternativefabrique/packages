@@ -23,6 +23,8 @@ type Views interface {
 	// List is every highlight by Author or kept in one of Containers that
 	// matches the other fields; with neither set it lists nothing.
 	List(ctx context.Context, f Filter) ([]State, error)
+	// TagUses is how many of author's highlights carry each tag, by tag.
+	TagUses(ctx context.Context, author string) (map[string]int, error)
 }
 
 // Containers is what the host knows of the containers highlights are kept
