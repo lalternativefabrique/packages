@@ -100,9 +100,10 @@ func (s *Service) On(ctx context.Context, person string, targets []string) ([]St
 	return res.Highlights, err
 }
 
-// Find is the highlights among ids, whoever may see them: for the host's
-// access service and titles, which apply Visible themselves.
-func (s *Service) Find(ctx context.Context, ids []string) ([]State, error) {
+// FindForAccess is the highlights among ids whoever may see them, for the
+// host's access service and its graph, which decide who reads them. It is
+// never served over HTTP; a person's reads go through Visible.
+func (s *Service) FindForAccess(ctx context.Context, ids []string) ([]State, error) {
 	return s.views.Find(ctx, ids)
 }
 

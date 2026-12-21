@@ -12,13 +12,19 @@ func TestPageRefFollowsTheSharedVectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var pairs []struct{ In, Out string }
+	var pairs []struct{ In, Out, Address string }
 	if err := json.Unmarshal(raw, &pairs); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range pairs {
 		if got := PageRef(p.In); got != p.Out {
 			t.Errorf("PageRef(%q) = %q, want %q", p.In, got, p.Out)
+		}
+		if got := WebPage(p.In); got != p.Address {
+			t.Errorf("WebPage(%q) = %q, want %q", p.In, got, p.Address)
+		}
+		if got := Normalize(p.Address); got != p.Address {
+			t.Errorf("Normalize(%q) = %q", p.Address, got)
 		}
 	}
 }

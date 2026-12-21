@@ -1,12 +1,12 @@
 [
-  {"in": "https://example.org/rapport", "out": "https://example.org/rapport"},
-  {"in": "https://Example.ORG/rapport#tableau", "out": "https://example.org/rapport"},
-  {"in": "  https://example.org/rapport  ", "out": "https://example.org/rapport"},
-  {"in": "https://example.org/article?id=42", "out": "https://example.org/article?id=42"},
-  {"in": "https://example.org/article?id=42&utm_source=x&UTM_Medium=y", "out": "https://example.org/article?id=42"},
-  {"in": "https://example.org/article?fbclid=abc&id=42&gclid=def", "out": "https://example.org/article?id=42"},
-  {"in": "https://example.org/article?utm_source=x", "out": "https://example.org/article"},
-  {"in": "https://example.org/a?b=1&a=2", "out": "https://example.org/a?b=1&a=2"},
-  {"in": "http://example.org:8080/x?", "out": "http://example.org:8080/x"},
-  {"in": "https://example.org/caf%C3%A9?q=un+mot#haut", "out": "https://example.org/caf%C3%A9?q=un+mot"}
+  {"in": "https://example.org/rapport", "out": "https://example.org/rapport", "address": "web:page/https:%2F%2Fexample.org%2Frapport"},
+  {"in": "https://Example.ORG/rapport#tableau", "out": "https://example.org/rapport", "address": "web:page/https:%2F%2Fexample.org%2Frapport"},
+  {"in": "  https://example.org/rapport  ", "out": "https://example.org/rapport", "address": "web:page/https:%2F%2Fexample.org%2Frapport"},
+  {"in": "https://example.org/article?id=42", "out": "https://example.org/article?id=42", "address": "web:page/https:%2F%2Fexample.org%2Farticle%3Fid=42"},
+  {"in": "https://example.org/article?id=42&utm_source=x&UTM_Medium=y", "out": "https://example.org/article?id=42", "address": "web:page/https:%2F%2Fexample.org%2Farticle%3Fid=42"},
+  {"in": "https://example.org/article?fbclid=abc&id=42&gclid=def", "out": "https://example.org/article?id=42", "address": "web:page/https:%2F%2Fexample.org%2Farticle%3Fid=42"},
+  {"in": "https://example.org/article?utm_source=x", "out": "https://example.org/article", "address": "web:page/https:%2F%2Fexample.org%2Farticle"},
+  {"in": "https://example.org/a?b=1&a=2", "out": "https://example.org/a?b=1&a=2", "address": "web:page/https:%2F%2Fexample.org%2Fa%3Fb=1&a=2"},
+  {"in": "http://example.org:8080/x?", "out": "http://example.org:8080/x", "address": "web:page/http:%2F%2Fexample.org:8080%2Fx"},
+  {"in": "https://example.org/caf%C3%A9?q=un+mot#haut", "out": "https://example.org/caf%C3%A9?q=un+mot", "address": "web:page/https:%2F%2Fexample.org%2Fcaf%25C3%25A9%3Fq=un+mot"}
 ]
