@@ -36,5 +36,9 @@ func (h *Handler) Handle(ctx context.Context, cmd Command) (Result, error) {
 	if err := hl.Erase(cmd.Person, time.Now().UTC()); err != nil {
 		return Result{}, err
 	}
-	return Result{}, h.repo.Delete(domain.ForAudit(ctx, hl), hl)
+	audited, err := domain.ForAudit(ctx, hl, h.containers, cmd.Person)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{}, h.repo.Delete(audited, hl)
 }

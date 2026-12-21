@@ -118,11 +118,15 @@ func TestAHighlightIsSavedWithItsEventsAndListedByScope(t *testing.T) {
 
 	shared, _ := repo.Load(ctx, "h1")
 	_ = shared.Keep("alice", "kaiin:note/n1", true, time.Now().UTC())
-	if err := repo.Save(domain.ForAudit(ctx, shared), shared); err != nil {
+	audited, err := domain.ForAudit(ctx, shared, orgContainers{"kaiin:note/n1": "org-1"}, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Save(audited, shared); err != nil {
 		t.Fatal(err)
 	}
 	var mark string
-	if err := pool.QueryRow(ctx, "SELECT coalesce(trace_headers->>'Nakr-Audit', '') FROM outbox_events WHERE topic = 'events.test.highlight.kept' ORDER BY id DESC LIMIT 1").Scan(&mark); err != nil || mark != "true" {
+	if err := pool.QueryRow(ctx, "SELECT coalesce(trace_headers->>'Nakr-Audit', '') || ' ' || coalesce(trace_headers->>'Nakr-Audit-Organization', '') FROM outbox_events WHERE topic = 'events.test.highlight.kept' ORDER BY id DESC LIMIT 1").Scan(&mark); err != nil || mark != "true org-1" {
 		t.Fatalf("shared keep audit mark %q, %v", mark, err)
 	}
 	if err := pool.QueryRow(ctx, "SELECT count(*)::text FROM outbox_events WHERE topic LIKE 'events.test.highlight.%' AND trace_headers IS NOT NULL").Scan(&mark); err != nil || mark != "1" {
@@ -162,4 +166,13 @@ func TestAHighlightIsSavedWithItsEventsAndListedByScope(t *testing.T) {
 			t.Fatalf("outbox %v, want %v", topics, want)
 		}
 	}
+}
+
+type orgContainers map[string]string
+
+func (orgContainers) Reads(context.Context, string, string) (bool, error) { return true, nil }
+func (orgContainers) SharesAll(context.Context, string) (bool, error)     { return true, nil }
+func (orgContainers) Of(context.Context, string) ([]string, error)        { return nil, nil }
+func (o orgContainers) OrganizationOf(_ context.Context, c string) (string, error) {
+	return o[c], nil
 }

@@ -32,6 +32,11 @@ func TestFeatures(t *testing.T) {
 type containers struct {
 	readers   map[string][]string
 	sharesAll map[string]bool
+	orgs      map[string]string
+}
+
+func (c *containers) OrganizationOf(_ context.Context, container string) (string, error) {
+	return c.orgs[container], nil
 }
 
 func (c *containers) Reads(_ context.Context, person, container string) (bool, error) {
@@ -64,7 +69,7 @@ type world struct {
 
 func (w *world) reset(ctx context.Context, _ *godog.Scenario) (context.Context, error) {
 	w.store = infrastructure.NewMemory()
-	w.containers = &containers{readers: map[string][]string{}, sharesAll: map[string]bool{}}
+	w.containers = &containers{readers: map[string][]string{}, sharesAll: map[string]bool{}, orgs: map[string]string{}}
 	w.service = highlight.New(w.store, w.store, w.containers, func(c echo.Context) string { return c.Request().Header.Get("X-Person") })
 	w.server = echo.New()
 	w.service.RegisterRoutes(w.server.Group(""))
@@ -192,6 +197,31 @@ func (w *world) register(sc *godog.ScenarioContext) {
 			raw, _ := json.Marshal(e)
 			if strings.Contains(string(raw), "pour la note") {
 				return fmt.Errorf("%s carries the passage: %s", e.(ddd.EventPayload).EventKind(), raw)
+			}
+		}
+		return nil
+	})
+	sc.Given(`^the investigation "([^"]*)" belongs to the organization "([^"]*)"$`, func(c, org string) {
+		w.containers.orgs[c] = org
+	})
+	sc.Step(`^each audited event names "([^"]*)", "([^"]*)" and "([^"]*)" without the passage or the page$`, func(org, actor, object string) error {
+		headers := w.store.Headers()
+		for i, e := range w.store.Events() {
+			h := headers[i]
+			if h["Nakr-Audit"] != "true" {
+				continue
+			}
+			if h["Nakr-Audit-Organization"] != org || h["Nakr-Audit-Actor"] != actor || h["Nakr-Audit-Object"] != object {
+				return fmt.Errorf("%s headers %v", e.(ddd.EventPayload).EventKind(), h)
+			}
+			var detail map[string]string
+			if err := json.Unmarshal([]byte(h["Nakr-Audit-Detail"]), &detail); err != nil || detail["highlight"] != w.last {
+				return fmt.Errorf("detail %q: %v", h["Nakr-Audit-Detail"], err)
+			}
+			for _, v := range h {
+				if strings.Contains(v, "piste") || strings.Contains(v, "kaiin:resource/r1") {
+					return fmt.Errorf("%s headers carry the passage or the page: %v", e.(ddd.EventPayload).EventKind(), h)
+				}
 			}
 		}
 		return nil
