@@ -108,6 +108,8 @@ scopes:
     - "go/connect/**"
   highlight:
     - "go/highlight/**"
+  audit:
+    - "go/audit/**"
   membership:
     - "go/membership/**"
     - "go/busevents/**"
@@ -351,6 +353,27 @@ steps:
       DATABASE_URL: "postgres://packages:packages@postgres-test:5432/packages_test?sslmode=disable"
     run: |
       cd go/highlight
+      go test -count=1 -v -tags integration ./infrastructure/...
+
+  - name: audit
+    scope: [audit]
+    tools: [go]
+    run: |
+      cd go/audit
+      go build ./...
+      go vet ./...
+      go vet -tags integration ./...
+      go test -count=1 ./...
+
+  - name: audit-integration
+    scope: [audit]
+    depends_on: [audit]
+    tools: [go]
+    services: [postgres-test]
+    env:
+      DATABASE_URL: "postgres://packages:packages@postgres-test:5432/packages_test?sslmode=disable"
+    run: |
+      cd go/audit
       go test -count=1 -v -tags integration ./infrastructure/...
 
   - name: connect
