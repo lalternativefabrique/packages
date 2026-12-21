@@ -46,8 +46,14 @@ type PersonOf func(c echo.Context) string
 type Service struct {
 	commands *cqrs.CommandRouter
 	queries  *cqrs.QueryRouter
+	views    domain.Views
 	person   PersonOf
 }
+
+// WebPage is the address of the web page url shows; PageOf reads it back.
+func WebPage(url string) string { return domain.WebPage(url) }
+
+func PageOf(target string) string { return domain.PageOf(target) }
 
 // Start keeps highlights in the host's Postgres database, whose migrations
 // carry migrations/ of this package, beside an eventkit outbox table. Events
@@ -72,7 +78,7 @@ func New(repo domain.Repository, views domain.Views, containers Containers, pers
 	cqrs.RegisterQueryHandler[highlighted_pages.Query, highlighted_pages.Result](queries, highlighted_pages.NewHandler(views, containers))
 	cqrs.RegisterQueryHandler[tagged.Query, tagged.Result](queries, tagged.NewHandler(views))
 	cqrs.RegisterQueryHandler[visible.Query, visible.Result](queries, visible.NewHandler(repo, containers))
-	return &Service{commands: commands, queries: queries, person: person}
+	return &Service{commands: commands, queries: queries, views: views, person: person}
 }
 
 // TagDeleted drops a person's deleted tag from their highlights.
@@ -92,6 +98,12 @@ func (s *Service) TagMerged(ctx context.Context, person, from, into string) erro
 func (s *Service) On(ctx context.Context, person string, targets []string) ([]State, error) {
 	res, err := cqrs.Ask[on_targets.Query, on_targets.Result](ctx, s.queries, on_targets.Query{Person: person, Targets: targets})
 	return res.Highlights, err
+}
+
+// Find is the highlights among ids, whoever may see them: for the host's
+// access service and titles, which apply Visible themselves.
+func (s *Service) Find(ctx context.Context, ids []string) ([]State, error) {
+	return s.views.Find(ctx, ids)
 }
 
 // Visible tells which of the highlights ids person sees, for the host's

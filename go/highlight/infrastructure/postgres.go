@@ -96,6 +96,15 @@ func conflict(err error) error {
 	return err
 }
 
+const selectColumns = `SELECT id, author, target, quote, place, color, note, tags, container, shared, created_at, updated_at FROM highlights`
+
+func (r *Postgres) Find(ctx context.Context, ids []string) ([]domain.State, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	return r.query(ctx, selectColumns+` WHERE id = ANY($1::text[]) ORDER BY created_at`, ids)
+}
+
 const listQuery = `SELECT id, author, target, quote, place, color, note, tags, container, shared, created_at, updated_at
 	FROM highlights
 	WHERE (author = $1::text OR container = ANY($2::text[]))
@@ -109,7 +118,11 @@ func (r *Postgres) List(ctx context.Context, f domain.Filter) ([]domain.State, e
 	if containers == nil {
 		containers = []string{}
 	}
-	rows, err := r.pool.Query(ctx, listQuery, f.Author, containers, f.Target, f.WebPages, f.Tag)
+	return r.query(ctx, listQuery, f.Author, containers, f.Target, f.WebPages, f.Tag)
+}
+
+func (r *Postgres) query(ctx context.Context, sql string, args ...any) ([]domain.State, error) {
+	rows, err := r.pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}

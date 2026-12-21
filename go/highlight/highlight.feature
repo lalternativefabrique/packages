@@ -17,7 +17,7 @@ Feature: A highlight is one object, the same everywhere
   Scenario: a web page is the same page whatever its fragment and trackers
     When "alice" highlights "un passage" on "web:page/https://Example.org/a?utm_source=x#top"
     Then "alice" sees 1 highlight on "web:page/https://example.org/a#ailleurs"
-    And the pages "alice" has highlighted are "web:page/https://example.org/a"
+    And the pages "alice" has highlighted are "web:page/https:%2F%2Fexample.org%2Fa"
 
   Scenario: what is not an address is refused
     When "alice" highlights "un passage" on "https://example.org/a"

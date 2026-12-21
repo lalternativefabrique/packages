@@ -18,6 +18,8 @@ type Filter struct {
 }
 
 type Views interface {
+	// Find is the highlights among ids that exist.
+	Find(ctx context.Context, ids []string) ([]State, error)
 	// List is every highlight by Author or kept in one of Containers that
 	// matches the other fields; with neither set it lists nothing.
 	List(ctx context.Context, f Filter) ([]State, error)

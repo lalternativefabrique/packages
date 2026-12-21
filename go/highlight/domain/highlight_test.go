@@ -46,7 +46,7 @@ func TestAWebPageIsKeptAsItsPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := h.State().Target; got != "web:page/https://example.org/a" {
+	if got := h.State().Target; got != "web:page/https:%2F%2Fexample.org%2Fa" {
 		t.Errorf("target %q", got)
 	}
 }
@@ -88,5 +88,19 @@ func TestOnlyAKeptHighlightIsShared(t *testing.T) {
 	h, _ := Mark("h", "alice", Passage{Target: "kaiin:resource/1", Quote: Quote{Exact: "x"}}, Marking{Shared: true}, time.Now())
 	if h.State().Shared {
 		t.Error("a highlight kept nowhere is shared with no one")
+	}
+}
+
+func TestAWebPageAddressIsOneSegmentEitherWayItIsSent(t *testing.T) {
+	raw := "web:page/https://example.org/a/b?q=1&utm_medium=x#f"
+	escaped := Normalize(raw)
+	if escaped != "web:page/https:%2F%2Fexample.org%2Fa%2Fb%3Fq=1" {
+		t.Fatalf("normalized %q", escaped)
+	}
+	if again := Normalize(escaped); again != escaped {
+		t.Errorf("escaped form normalizes to %q", again)
+	}
+	if page := PageOf(escaped); page != "https://example.org/a/b?q=1" {
+		t.Errorf("page %q", page)
 	}
 }
