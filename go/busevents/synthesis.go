@@ -10,11 +10,12 @@ import (
 const SynthesisCached = "synthesis.cached"
 
 // SynthesisReady is published by Synthiz when a synthesis lands in a person's
-// mémoire.
+// mémoire, or when the sheet of a private page a product submitted for a
+// person is written.
 const SynthesisReady = "synthesis.ready"
 
 // SynthesisFailed is published by Synthiz when a source a product submitted
-// for a person will not give its sheet.
+// will not give its sheet.
 const SynthesisFailed = "synthesis.failed"
 
 // Why a requested sheet will not come.
@@ -105,18 +106,19 @@ func (e SynthesisReadyEvent) Validate() error {
 	return nil
 }
 
-// SynthesisFailedEvent says the sheet Product asked for IdentityID will not
-// come from this attempt. Final is false when the cause is passing: the same
-// source asked again later may give its sheet, and a later synthesis.ready
-// for SourceID supersedes this event.
+// SynthesisFailedEvent says the sheet Product asked for will not come from
+// this attempt. Final is false when the cause is passing: the same source
+// asked again later may give its sheet, and a later synthesis.cached for its
+// address, or synthesis.ready for SourceID, supersedes this event.
 //
 // SourceType, SourceURL (canonicalized by go/synthesis/source) and Language
-// are set for a public source only: the address of a page read behind a
-// sign-in never crosses the bus, and Product matches it on SourceID.
+// are set for a public source only, which is asked for no one in particular.
+// IdentityID is set for a page read behind a person's sign-in only: its
+// address never crosses the bus, and Product matches it on SourceID.
 type SynthesisFailedEvent struct {
 	Meta
 	Product    string `json:"product"`
-	IdentityID string `json:"identity_id"`
+	IdentityID string `json:"identity_id,omitempty"`
 	SourceID   string `json:"source_id"`
 	SourceType string `json:"source_type,omitempty"`
 	SourceURL  string `json:"source_url,omitempty"`
@@ -129,8 +131,8 @@ func (e SynthesisFailedEvent) Validate() error {
 	if err := e.validate(); err != nil {
 		return err
 	}
-	if e.Product == "" || e.IdentityID == "" || e.SourceID == "" {
-		return fmt.Errorf("%w: product, identity_id and source_id are required", ErrInvalid)
+	if e.Product == "" || e.SourceID == "" {
+		return fmt.Errorf("%w: product and source_id are required", ErrInvalid)
 	}
 	if !failureReasons[e.Reason] {
 		return fmt.Errorf("%w: reason %q", ErrInvalid, e.Reason)

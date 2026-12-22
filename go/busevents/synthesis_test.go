@@ -70,7 +70,7 @@ func TestSynthesisReadyNamesTheProductThatAsked(t *testing.T) {
 
 func TestSynthesisFailedRoundTrip(t *testing.T) {
 	in := SynthesisFailedEvent{
-		Meta: Meta{EventID: "ev-f", OccurredAt: at}, Product: "kaiin", IdentityID: "i", SourceID: "src-1",
+		Meta: Meta{EventID: "ev-f", OccurredAt: at}, Product: "kaiin", SourceID: "src-1",
 		SourceType: "webpage", SourceURL: "https://a.b/x", Language: "fr", Reason: FailureFetch,
 	}
 	body, id, err := Encode(in)
@@ -83,6 +83,9 @@ func TestSynthesisFailedRoundTrip(t *testing.T) {
 	}
 	if raw["final"] != false || raw["reason"] != "fetch_failed" {
 		t.Fatalf("final and reason must always be sent: %s", body)
+	}
+	if _, ok := raw["identity_id"]; ok {
+		t.Fatalf("a public source is asked for no one: %s", body)
 	}
 	out, err := Decode[SynthesisFailedEvent](body)
 	if err != nil || out != in {
@@ -102,7 +105,7 @@ func TestSynthesisFailedOfAPrivateSourceCarriesNoAddress(t *testing.T) {
 	if err := json.Unmarshal(body, &raw); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := raw["source_url"]; ok {
+	if _, ok := raw["source_url"]; ok || raw["identity_id"] != "i" {
 		t.Fatalf("payload = %s", body)
 	}
 }
@@ -111,7 +114,6 @@ func TestSynthesisFailedNeedsItsRequestAndAKnownReason(t *testing.T) {
 	ok := SynthesisFailedEvent{Meta: Meta{EventID: "e", OccurredAt: at}, Product: "kaiin", IdentityID: "i", SourceID: "s", Reason: FailureRefused}
 	for _, mutate := range []func(*SynthesisFailedEvent){
 		func(e *SynthesisFailedEvent) { e.Product = "" },
-		func(e *SynthesisFailedEvent) { e.IdentityID = "" },
 		func(e *SynthesisFailedEvent) { e.SourceID = "" },
 		func(e *SynthesisFailedEvent) { e.Reason = "" },
 		func(e *SynthesisFailedEvent) { e.Reason = "timeout" },
