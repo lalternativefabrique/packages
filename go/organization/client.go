@@ -113,6 +113,7 @@ var known = []error{
 	ErrNoOrganization, ErrNotFound, ErrForbidden, ErrOwnerOnly, ErrEmailMismatch, ErrAlreadyInvited,
 	ErrAlreadyInOrg, ErrAlreadyMember, ErrLastOwner, ErrInvitationGone, ErrInvalidName,
 	ErrInvalidTeamName, ErrTeamNameTaken, ErrNotInTeamOrg, ErrInvalidTeamRole,
+	ErrInvalidTeamRoleName, ErrTeamRoleTaken, ErrTeamRoleInUse, ErrUnknownTeamRole,
 }
 
 func answerError(status int, body []byte) error {
