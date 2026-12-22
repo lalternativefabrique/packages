@@ -41,18 +41,21 @@ const (
 const ResourceType = "urbangate:organization"
 
 var (
-	ErrNoOrganization = errors.New("the person belongs to no organization")
-	ErrNotFound       = errors.New("not found")
-	ErrForbidden      = errors.New("the person may not do this to the organization")
-	ErrOwnerOnly      = errors.New("only an owner changes an owner")
-	ErrEmailMismatch  = errors.New("the invitation is for another email")
-	ErrAlreadyInvited = errors.New("the email already has a pending invitation")
-	ErrAlreadyInOrg   = errors.New("the email already belongs to the organization")
-	ErrAlreadyMember  = errors.New("the person already belongs to an organization")
-	ErrLastOwner      = errors.New("the organization keeps at least one owner")
-	ErrInvitationGone = errors.New("the invitation was accepted, revoked or has expired")
-	ErrInvalid        = errors.New("invalid request")
-	ErrInvalidName    = errors.New("an organization's name is 1 to 80 characters")
+	ErrNoOrganization    = errors.New("the person belongs to no organization")
+	ErrNotFound          = errors.New("not found")
+	ErrForbidden         = errors.New("the person may not do this to the organization")
+	ErrOwnerOnly         = errors.New("only an owner changes an owner")
+	ErrEmailMismatch     = errors.New("the invitation is for another email")
+	ErrAlreadyInvited    = errors.New("the email already has a pending invitation")
+	ErrAlreadyInOrg      = errors.New("the email already belongs to the organization")
+	ErrAlreadyMember     = errors.New("the person already belongs to an organization")
+	ErrLastOwner         = errors.New("the organization keeps at least one owner")
+	ErrUnknownTeam       = errors.New("the organization has no such team")
+	ErrTeamNamedTwice    = errors.New("an invitation names a team once")
+	ErrInvalidPersonName = errors.New("a person's name is at most 120 characters")
+	ErrInvitationGone    = errors.New("the invitation was accepted, revoked or has expired")
+	ErrInvalid           = errors.New("invalid request")
+	ErrInvalidName       = errors.New("an organization's name is 1 to 80 characters")
 	// ErrUnavailable is urbangate not answering: the caller retries, and never
 	// reads it as a refusal.
 	ErrUnavailable = errors.New("organizations unavailable")
@@ -105,12 +108,33 @@ type Invitation struct {
 	OrganizationID uuid.UUID
 	Organization   string
 	Email          string
+	Name           string
 	Role           Role
+	Teams          []InvitedTeam
 	InviterEmail   string
 	CreatedAt      time.Time
 	ExpiresAt      time.Time
 	AcceptedAt     *time.Time
 	RevokedAt      *time.Time
+}
+
+// InvitedTeam is a team the person enters when they accept. RoleID is a role
+// of the organization's list, nil for none. Team and Role are the names
+// urbangate answers with; it does not read them.
+type InvitedTeam struct {
+	TeamID uuid.UUID
+	RoleID *uuid.UUID
+	Team   string
+	Role   string
+}
+
+// Invitee is who an organization invites. Name stands until the person gives
+// their own.
+type Invitee struct {
+	Email string
+	Name  string
+	Role  Role
+	Teams []InvitedTeam
 }
 
 func (i Invitation) Pending(now time.Time) bool {
