@@ -21,12 +21,13 @@ var (
 	ErrInvalidTeamRole = errors.New("a role in a team is at most 40 characters")
 )
 
-// TeamMember is a member of the organization in a team, with the role the
-// organization names for them there; empty when it names none.
+// TeamMember is a member of the organization in a team, with their role there:
+// one of its TeamRoles and that role's name, nil and empty when they hold none.
 type TeamMember struct {
-	IdentityID string    `json:"identity_id"`
-	Role       string    `json:"role"`
-	AddedAt    time.Time `json:"added_at"`
+	IdentityID string     `json:"identity_id"`
+	RoleID     *uuid.UUID `json:"role_id,omitempty"`
+	Role       string     `json:"role"`
+	AddedAt    time.Time  `json:"added_at"`
 }
 
 // Team is a group of an organization's members. It grants nothing by itself.
@@ -72,8 +73,17 @@ func (c *Client) DeleteTeam(ctx context.Context, org, team uuid.UUID, as string)
 	return c.do(ctx, http.MethodDelete, teamsPath(org)+"/"+team.String()+"?as="+url.QueryEscape(as), nil, nil)
 }
 
-// PutTeamMember adds a member of the organization to the team with role, or
-// changes their role there.
+// PutTeamMemberRole adds a member of the organization to the team with a role
+// of its list, or changes their role there; nil is no role.
+func (c *Client) PutTeamMemberRole(ctx context.Context, org, team uuid.UUID, as, identityID string, role *uuid.UUID) error {
+	return c.do(ctx, http.MethodPut, teamsPath(org)+"/"+team.String()+"/members/"+esc(identityID), struct {
+		As     string     `json:"as"`
+		RoleID *uuid.UUID `json:"role_id,omitempty"`
+	}{as, role}, nil)
+}
+
+// PutTeamMember is PutTeamMemberRole by the role's name, which joins the
+// organization's list when it is not there yet.
 func (c *Client) PutTeamMember(ctx context.Context, org, team uuid.UUID, as, identityID, role string) error {
 	return c.do(ctx, http.MethodPut, teamsPath(org)+"/"+team.String()+"/members/"+esc(identityID),
 		map[string]string{"as": as, "role": role}, nil)
