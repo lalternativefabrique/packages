@@ -2,11 +2,13 @@ package audit_test
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +42,8 @@ type world struct {
 	status   int
 	journal  audit.JournalDTO
 	verify   audit.VerifyDTO
+	export   audit.ExportDTO
+	known    map[string]string
 	clock    time.Time
 }
 
@@ -49,6 +53,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 		w.clock = time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
 		w.service = audit.New(w.store, func() time.Time { w.clock = w.clock.Add(time.Second); return w.clock })
 		w.managers = map[string]string{}
+		w.known = map[string]string{}
 		w.server = echo.New()
 		readerOf := func(c echo.Context) (audit.Reader, error) {
 			person := c.Request().Header.Get("X-Person")
@@ -60,8 +65,15 @@ func (w *world) register(sc *godog.ScenarioContext) {
 		}
 		w.server.GET("/organizations/:org/journal", w.service.ReadJournal(readerOf))
 		w.server.GET("/organizations/:org/journal/verify", w.service.VerifyJournal(readerOf))
+		w.server.GET("/organizations/:org/journal/export", w.service.ExportJournal(readerOf, func(echo.Context) (map[string]string, error) { return w.known, nil }))
 		return ctx, nil
 	})
+	sc.Step(`^"([^"]*)" is known as "([^"]*)"$`, func(actor, name string) { w.known[actor] = name })
+	sc.Step(`^(\w+) reads the journal of "([^"]*)" with "([^"]*)"$`, w.readsWith)
+	sc.Step(`^(\w+) exports the journal of "([^"]*)" with "([^"]*)"$`, w.exports)
+	sc.Step(`^the file "([^"]*)" holds (\d+) entr(?:y|ies), oldest first$`, w.fileHolds)
+	sc.Step(`^its first line names "([^"]*)"$`, w.firstLineNames)
+	sc.Step(`^each entry of the file carries the hash of the one before it$`, w.fileChained)
 	sc.Step(`^(\w+) manages the organization "([^"]*)"$`, func(person, org string) { w.managers[person] = org })
 	sc.Step(`^(\w+) is a member of "([^"]*)" who manages nothing$`, func(string, string) {})
 	sc.Step(`^the bus delivers "([^"]*)" with id "([^"]*)" by (\w+) on "([^"]*)" in "([^"]*)"$`, w.delivers)
@@ -183,9 +195,80 @@ func (w *world) names(seq int) error {
 	return nil
 }
 
-func (w *world) reads(person, org string) {
+func (w *world) reads(person, org string) { w.readsWith(person, org, "") }
+
+func (w *world) readsWith(person, org, query string) {
 	w.journal = audit.JournalDTO{}
-	w.get(person, "/organizations/"+org+"/journal", &w.journal)
+	w.get(person, "/organizations/"+org+"/journal?"+query, &w.journal)
+}
+
+func (w *world) exports(person, org, query string) {
+	w.export = audit.ExportDTO{}
+	w.get(person, "/organizations/"+org+"/journal/export?"+query, &w.export)
+}
+
+func (w *world) lines() ([][]string, error) {
+	return csv.NewReader(strings.NewReader(w.export.Content)).ReadAll()
+}
+
+func (w *world) entries() ([]audit.EntryDTO, error) {
+	var out []audit.EntryDTO
+	err := json.Unmarshal([]byte(w.export.Content), &out)
+	return out, err
+}
+
+func (w *world) fileHolds(name string, n int) error {
+	if w.status != http.StatusOK || w.export.FileName != name || w.export.Count != n {
+		return fmt.Errorf("status %d, file %q, count %d", w.status, w.export.FileName, w.export.Count)
+	}
+	var seqs []string
+	if strings.HasSuffix(name, ".csv") {
+		lines, err := w.lines()
+		if err != nil {
+			return err
+		}
+		for _, l := range lines[1:] {
+			seqs = append(seqs, fmt.Sprintf("%09s", l[0]))
+		}
+	} else {
+		entries, err := w.entries()
+		if err != nil {
+			return err
+		}
+		for _, e := range entries {
+			seqs = append(seqs, fmt.Sprintf("%09d", e.Seq))
+		}
+	}
+	if len(seqs) != n || !slices.IsSorted(seqs) {
+		return fmt.Errorf("the file holds %v", seqs)
+	}
+	return nil
+}
+
+func (w *world) firstLineNames(name string) error {
+	lines, err := w.lines()
+	if err != nil {
+		return err
+	}
+	if len(lines) < 2 || lines[1][3] != name {
+		return fmt.Errorf("the file reads %v", lines)
+	}
+	return nil
+}
+
+func (w *world) fileChained() error {
+	entries, err := w.entries()
+	if err != nil {
+		return err
+	}
+	prev := ""
+	for _, e := range entries {
+		if e.Hash == "" || e.PrevHash != prev {
+			return fmt.Errorf("entry %d does not follow the one before", e.Seq)
+		}
+		prev = e.Hash
+	}
+	return nil
 }
 
 func (w *world) answerWith(status, n int) error {

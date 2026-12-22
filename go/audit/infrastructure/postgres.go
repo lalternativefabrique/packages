@@ -77,9 +77,8 @@ func (p *Postgres) List(ctx context.Context, f domain.Filter) ([]domain.Entry, e
 	if f.Actor != "" {
 		add("actor = $%d", f.Actor)
 	}
-	if f.Action != "" {
-		args = append(args, f.Action)
-		where = append(where, fmt.Sprintf("(action = $%d OR action LIKE $%d || '.%%')", len(args), len(args)))
+	if len(f.Actions) > 0 {
+		add("EXISTS (SELECT 1 FROM unnest($%d::text[]) a WHERE action = a OR starts_with(action, a || '.'))", f.Actions)
 	}
 	if f.Object != "" {
 		add("object = $%d", f.Object)

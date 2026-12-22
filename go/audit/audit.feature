@@ -57,3 +57,62 @@ Feature: An organization keeps a journal of who did what
     And Zoe manages the organization "globex"
     When Zoe reads the journal of "globex"
     Then the answer is 200 with 0 entries
+
+  Scenario: A manager reads one kind of action, from one date to another
+    Given the bus delivered 3 marked events in "acme"
+    And the bus delivers "events.nakr.newsroom.highlight.kept" with id "h1" by Zoe on "note/1" in "acme"
+    When Ana reads the journal of "acme" with "action=newsroom"
+    Then the answer is 200 with 1 entry
+    When Ana reads the journal of "acme" with "from=2026-12-21T09:00:02Z&to=2026-12-21T09:00:04Z"
+    Then the answer is 200 with 2 entries
+
+  Scenario: A manager reads several kinds of action at once
+    Given the bus delivered 3 marked events in "acme"
+    And the bus delivers "events.nakr.newsroom.highlight.kept" with id "h1" by Zoe on "note/1" in "acme"
+    And the bus delivers "events.nakr.app.created" with id "a1" by Zoe on "app/1" in "acme"
+    When Ana reads the journal of "acme" with "action=newsroom,app.created"
+    Then the answer is 200 with 2 entries
+
+  Scenario: A manager exports the journal as a spreadsheet, and the export is journaled
+    Given the bus delivered 3 marked events in "acme"
+    And "Ana" is known as "ana@exemple.fr"
+    When Ana exports the journal of "acme" with "format=csv"
+    Then the file "journal-2026-12-21.csv" holds 3 entries, oldest first
+    And its first line names "ana@exemple.fr"
+    And the journal of "acme" holds 4 entries
+    And entry 4 is "audit.exported" by Ana on "organization/acme"
+
+  Scenario: A manager exports the journal with what proves it was not changed
+    Given the bus delivered 3 marked events in "acme"
+    When Ana exports the journal of "acme" with "format=json"
+    Then the file "journal-2026-12-21.json" holds 3 entries, oldest first
+    And each entry of the file carries the hash of the one before it
+
+  Scenario: An export keeps the filters
+    Given the bus delivered 3 marked events in "acme"
+    And the bus delivers "events.nakr.newsroom.highlight.kept" with id "h1" by Zoe on "note/1" in "acme"
+    When Ana exports the journal of "acme" with "format=csv&actor=Zoe"
+    Then the file "journal-2026-12-21.csv" holds 1 entry, oldest first
+
+  Scenario: An export holds more than a page
+    Given the bus delivered 230 marked events in "acme"
+    When Ana exports the journal of "acme" with "format=json"
+    Then the file "journal-2026-12-21.json" holds 230 entries, oldest first
+
+  Scenario: A name that looks like a formula stays a name
+    Given the bus delivered 1 marked events in "acme"
+    And "Ana" is known as "=HYPERLINK(1)"
+    When Ana exports the journal of "acme" with "format=csv"
+    Then its first line names "'=HYPERLINK(1)"
+
+  Scenario: An export in another format is refused and leaves no trace
+    Given the bus delivered 3 marked events in "acme"
+    When Ana exports the journal of "acme" with "format=pdf"
+    Then the answer is 400
+    And the journal of "acme" holds 3 entries
+
+  Scenario: A member who manages nothing cannot export
+    Given the bus delivered 3 marked events in "acme"
+    When Bob exports the journal of "acme" with "format=csv"
+    Then the answer is 403
+    And the journal of "acme" holds 3 entries
