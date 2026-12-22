@@ -42,11 +42,8 @@ func (s *Service) ReadJournal(readerOf ReaderOf) echo.HandlerFunc {
 		if err != nil {
 			return refusal(err)
 		}
-		f := Filter{Actor: c.QueryParam("actor"), Action: c.QueryParam("action"), Object: c.QueryParam("object")}
-		if f.From, err = timeParam(c, "from"); err != nil {
-			return err
-		}
-		if f.To, err = timeParam(c, "to"); err != nil {
+		f, err := filterOf(c)
+		if err != nil {
 			return err
 		}
 		if f.Before, err = intParam(c, "before"); err != nil {
@@ -61,11 +58,7 @@ func (s *Service) ReadJournal(readerOf ReaderOf) echo.HandlerFunc {
 		if err != nil {
 			return refusal(err)
 		}
-		out := JournalDTO{Entries: make([]EntryDTO, 0, len(page.Entries)), Next: page.Next}
-		for _, e := range page.Entries {
-			out.Entries = append(out.Entries, EntryDTO{e.ID, e.Seq, e.Actor, e.Action, e.Object, e.Detail, e.At, e.PrevHash, e.Hash})
-		}
-		return c.JSON(http.StatusOK, out)
+		return c.JSON(http.StatusOK, JournalDTO{Entries: dtosOf(page.Entries), Next: page.Next})
 	}
 }
 
@@ -82,6 +75,26 @@ func (s *Service) VerifyJournal(readerOf ReaderOf) echo.HandlerFunc {
 		}
 		return c.JSON(http.StatusOK, VerifyDTO{Verified: broken == "", BrokenAt: broken})
 	}
+}
+
+func filterOf(c echo.Context) (Filter, error) {
+	f := Filter{Actor: c.QueryParam("actor"), Action: c.QueryParam("action"), Object: c.QueryParam("object")}
+	var err error
+	if f.From, err = timeParam(c, "from"); err != nil {
+		return Filter{}, err
+	}
+	if f.To, err = timeParam(c, "to"); err != nil {
+		return Filter{}, err
+	}
+	return f, nil
+}
+
+func dtosOf(entries []Entry) []EntryDTO {
+	out := make([]EntryDTO, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, EntryDTO{e.ID, e.Seq, e.Actor, e.Action, e.Object, e.Detail, e.At, e.PrevHash, e.Hash})
+	}
+	return out
 }
 
 func refusal(err error) error {
