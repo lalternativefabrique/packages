@@ -93,11 +93,12 @@ func Broken(chain []Entry) string {
 type Filter struct {
 	Organization string
 	Actor        string
-	Action       string
-	Object       string
-	From, To     time.Time
-	Before       int64
-	Limit        int
+	// Actions keeps any of these: an action, or a module and all its actions.
+	Actions  []string
+	Object   string
+	From, To time.Time
+	Before   int64
+	Limit    int
 }
 
 type Store interface {

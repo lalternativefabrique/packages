@@ -116,12 +116,20 @@ func TestListFilters(t *testing.T) {
 	if _, _, err := s.Append(ctx, entry("z", "globex")); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.List(ctx, domain.Filter{Organization: "acme", Action: "organization", Before: 3, Limit: 10})
+	got, err := s.List(ctx, domain.Filter{Organization: "acme", Actions: []string{"organization"}, Before: 3, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 2 || got[0].Seq != 2 || got[1].Seq != 1 {
 		t.Fatalf("list: %+v", got)
+	}
+	for want, actions := range map[int][]string{
+		3: {"newsroom", "organization.member_invited"},
+		0: {"organization.member", "newsroom"},
+	} {
+		if got, err := s.List(ctx, domain.Filter{Organization: "acme", Actions: actions}); err != nil || len(got) != want {
+			t.Fatalf("%v lists %d entries, %v; want %d", actions, len(got), err, want)
+		}
 	}
 	if got, _ := s.List(ctx, domain.Filter{Organization: "acme", Object: "person/z"}); len(got) != 0 {
 		t.Fatalf("another organization's entry leaked: %+v", got)

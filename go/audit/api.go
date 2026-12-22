@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -78,7 +79,10 @@ func (s *Service) VerifyJournal(readerOf ReaderOf) echo.HandlerFunc {
 }
 
 func filterOf(c echo.Context) (Filter, error) {
-	f := Filter{Actor: c.QueryParam("actor"), Action: c.QueryParam("action"), Object: c.QueryParam("object")}
+	f := Filter{Actor: c.QueryParam("actor"), Object: c.QueryParam("object")}
+	if actions := c.QueryParam("action"); actions != "" {
+		f.Actions = strings.Split(actions, ",")
+	}
 	var err error
 	if f.From, err = timeParam(c, "from"); err != nil {
 		return Filter{}, err

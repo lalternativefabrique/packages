@@ -2,6 +2,7 @@ package infrastructure
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -76,7 +77,7 @@ func (m *Memory) Tamper(organization string, seq int64, edit func(*domain.Entry)
 
 func matches(e domain.Entry, f domain.Filter) bool {
 	return (f.Actor == "" || e.Actor == f.Actor) &&
-		(f.Action == "" || e.Action == f.Action || strings.HasPrefix(e.Action, f.Action+".")) &&
+		(len(f.Actions) == 0 || slices.ContainsFunc(f.Actions, func(a string) bool { return e.Action == a || strings.HasPrefix(e.Action, a+".") })) &&
 		(f.Object == "" || e.Object == f.Object) &&
 		(f.From.IsZero() || !e.At.Before(f.From)) &&
 		(f.To.IsZero() || e.At.Before(f.To)) &&

@@ -66,6 +66,13 @@ Feature: An organization keeps a journal of who did what
     When Ana reads the journal of "acme" with "from=2026-12-21T09:00:02Z&to=2026-12-21T09:00:04Z"
     Then the answer is 200 with 2 entries
 
+  Scenario: A manager reads several kinds of action at once
+    Given the bus delivered 3 marked events in "acme"
+    And the bus delivers "events.nakr.newsroom.highlight.kept" with id "h1" by Zoe on "note/1" in "acme"
+    And the bus delivers "events.nakr.app.created" with id "a1" by Zoe on "app/1" in "acme"
+    When Ana reads the journal of "acme" with "action=newsroom,app.created"
+    Then the answer is 200 with 2 entries
+
   Scenario: A manager exports the journal as a spreadsheet, and the export is journaled
     Given the bus delivered 3 marked events in "acme"
     And "Ana" is known as "ana@exemple.fr"
