@@ -197,6 +197,26 @@ func TestManagedGuardFollowsTheConsole(t *testing.T) {
 	}
 }
 
+func TestObserveOnlyGuardNeverBlocksAndSaysSo(t *testing.T) {
+	c := newConsole(t, SyncResponse{Enforce: true, PerMinute: 1, Burst: 1, Cost: 100, SyncSeconds: 30})
+	g, err := NewManaged(t.Context(), ManagedConfig{Audience: "a", Name: "contact", ConsoleURL: c.srv.URL, APIKey: "app", ObserveOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitCalls(t, c, 1)
+	h := app(g)
+	for i := range 200 {
+		if w := call(h, http.MethodPost, "/", "203.0.113.1:1", nil); w.Code != http.StatusOK {
+			t.Fatalf("request %d: %d", i, w.Code)
+		}
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.reports[0].ObserveOnly {
+		t.Fatalf("the console was not told: %+v", c.reports[0])
+	}
+}
+
 func TestUnreachableConsoleIsNotLoggedPerRequest(t *testing.T) {
 	c := newConsole(t, SyncResponse{})
 	c.down.Store(true)

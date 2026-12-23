@@ -17,8 +17,9 @@ const SyncPath = "/api/v1/botguard/sync"
 
 // SyncRequest reports a guard's counters since its last sync.
 type SyncRequest struct {
-	Guard    string   `json:"guard"`
-	Counters Counters `json:"counters"`
+	Guard       string   `json:"guard"`
+	ObserveOnly bool     `json:"observe_only"`
+	Counters    Counters `json:"counters"`
 }
 
 // SyncResponse is the policy the console holds for that guard.
@@ -47,8 +48,10 @@ type RemoteConfig struct {
 	Guard string
 	// APIKey is the application's project key on the console.
 	APIKey string
-	Client *http.Client
-	Logger *slog.Logger
+	// ObserveOnly never enforces, whatever the console says, and tells it so.
+	ObserveOnly bool
+	Client      *http.Client
+	Logger      *slog.Logger
 }
 
 // RemoteSettings reads the policy from a central console and reports the
@@ -166,7 +169,7 @@ func (r *RemoteSettings) exchange(ctx context.Context) error {
 	}
 	r.mu.Unlock()
 
-	body, _ := json.Marshal(SyncRequest{Guard: r.cfg.Guard, Counters: delta})
+	body, _ := json.Marshal(SyncRequest{Guard: r.cfg.Guard, ObserveOnly: r.cfg.ObserveOnly, Counters: delta})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.cfg.BaseURL+SyncPath, bytes.NewReader(body))
 	if err != nil {
 		return err
@@ -192,6 +195,7 @@ func (r *RemoteSettings) exchange(ctx context.Context) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.policy, r.known = answer.Apply(), true
+	r.policy.Enforce = r.policy.Enforce && !r.cfg.ObserveOnly
 	r.next = r.now().Add(every)
 	r.sent = reading
 	return nil

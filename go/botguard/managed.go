@@ -21,9 +21,12 @@ type ManagedConfig struct {
 	// without them the guard only observes.
 	ConsoleURL string
 	APIKey     string
-	ClientAddr func(*http.Request) netip.Addr
-	Exempt     func(*http.Request) bool
-	Logger     *slog.Logger
+	// ObserveOnly is for a route whose client cannot solve a challenge yet:
+	// blocking it would refuse real visitors.
+	ObserveOnly bool
+	ClientAddr  func(*http.Request) netip.Addr
+	Exempt      func(*http.Request) bool
+	Logger      *slog.Logger
 }
 
 // NewManaged answers a guard that observes until an operator enforces it on
@@ -41,10 +44,11 @@ func NewManaged(ctx context.Context, cfg ManagedConfig) (*Guard, error) {
 	var remote *RemoteSettings
 	if cfg.ConsoleURL != "" && cfg.APIKey != "" {
 		remote = NewRemoteSettings(RemoteConfig{
-			BaseURL: strings.TrimRight(cfg.ConsoleURL, "/"),
-			Guard:   cfg.Name,
-			APIKey:  cfg.APIKey,
-			Logger:  cfg.Logger,
+			BaseURL:     strings.TrimRight(cfg.ConsoleURL, "/"),
+			Guard:       cfg.Name,
+			APIKey:      cfg.APIKey,
+			ObserveOnly: cfg.ObserveOnly,
+			Logger:      cfg.Logger,
 		})
 		settings = remote
 	}
