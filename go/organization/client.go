@@ -84,11 +84,18 @@ type memberWire struct {
 }
 
 type invitationWire struct {
-	ID           uuid.UUID  `json:"id"`
-	OrgID        uuid.UUID  `json:"organization_id"`
-	Organization string     `json:"organization"`
-	Email        string     `json:"email"`
-	Role         Role       `json:"role"`
+	ID           uuid.UUID `json:"id"`
+	OrgID        uuid.UUID `json:"organization_id"`
+	Organization string    `json:"organization"`
+	Email        string    `json:"email"`
+	Name         string    `json:"name"`
+	Role         Role      `json:"role"`
+	Teams        []struct {
+		TeamID uuid.UUID  `json:"team_id"`
+		RoleID *uuid.UUID `json:"role_id"`
+		Team   string     `json:"team"`
+		Role   string     `json:"role"`
+	} `json:"teams"`
 	InviterEmail string     `json:"inviter_email"`
 	CreatedAt    time.Time  `json:"created_at"`
 	ExpiresAt    time.Time  `json:"expires_at"`
@@ -97,8 +104,12 @@ type invitationWire struct {
 }
 
 func (w invitationWire) invitation() Invitation {
+	var teams []InvitedTeam
+	for _, t := range w.Teams {
+		teams = append(teams, InvitedTeam(t))
+	}
 	return Invitation{
-		ID: w.ID, OrganizationID: w.OrgID, Organization: w.Organization, Email: w.Email, Role: w.Role,
+		ID: w.ID, OrganizationID: w.OrgID, Organization: w.Organization, Email: w.Email, Name: w.Name, Role: w.Role, Teams: teams,
 		InviterEmail: w.InviterEmail, CreatedAt: w.CreatedAt, ExpiresAt: w.ExpiresAt,
 		AcceptedAt: w.AcceptedAt, RevokedAt: w.RevokedAt,
 	}
@@ -112,6 +123,9 @@ type issuedWire struct {
 var known = []error{
 	ErrNoOrganization, ErrNotFound, ErrForbidden, ErrOwnerOnly, ErrEmailMismatch, ErrAlreadyInvited,
 	ErrAlreadyInOrg, ErrAlreadyMember, ErrLastOwner, ErrInvitationGone, ErrInvalidName,
+	ErrUnknownTeam, ErrTeamNamedTwice, ErrInvalidPersonName,
+	ErrInvalidTeamName, ErrTeamNameTaken, ErrNotInTeamOrg, ErrInvalidTeamRole,
+	ErrInvalidTeamRoleName, ErrTeamRoleTaken, ErrTeamRoleInUse, ErrUnknownTeamRole,
 }
 
 func answerError(status int, body []byte) error {
@@ -315,9 +329,24 @@ func (c *Client) Invitations(ctx context.Context, org uuid.UUID, as string) ([]I
 // Invite records an invitation and returns the token its link carries; the
 // caller mails it.
 func (c *Client) Invite(ctx context.Context, org uuid.UUID, as, email string, role Role) (Invitation, string, error) {
+	return c.InvitePerson(ctx, org, as, Invitee{Email: email, Role: role})
+}
+
+type invitedTeamWire struct {
+	TeamID uuid.UUID  `json:"team_id"`
+	RoleID *uuid.UUID `json:"role_id,omitempty"`
+}
+
+// InvitePerson is Invite with the person's name and the teams they enter when
+// they accept.
+func (c *Client) InvitePerson(ctx context.Context, org uuid.UUID, as string, who Invitee) (Invitation, string, error) {
+	teams := make([]invitedTeamWire, 0, len(who.Teams))
+	for _, t := range who.Teams {
+		teams = append(teams, invitedTeamWire{TeamID: t.TeamID, RoleID: t.RoleID})
+	}
 	var w issuedWire
 	err := c.do(ctx, http.MethodPost, "/organizations/"+org.String()+"/invitations",
-		map[string]string{"as": as, "email": email, "role": string(role)}, &w)
+		map[string]any{"as": as, "email": who.Email, "name": who.Name, "role": string(who.Role), "teams": teams}, &w)
 	return w.Invitation.invitation(), w.Token, err
 }
 

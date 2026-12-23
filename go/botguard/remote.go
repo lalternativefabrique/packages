@@ -13,12 +13,13 @@ import (
 )
 
 // SyncPath is where a central console answers RemoteSettings.
-const SyncPath = "/api/v1/machine/botguard/sync"
+const SyncPath = "/api/v1/botguard/sync"
 
 // SyncRequest reports a guard's counters since its last sync.
 type SyncRequest struct {
-	Guard    string   `json:"guard"`
-	Counters Counters `json:"counters"`
+	Guard       string   `json:"guard"`
+	ObserveOnly bool     `json:"observe_only"`
+	Counters    Counters `json:"counters"`
 }
 
 // SyncResponse is the policy the console holds for that guard.
@@ -45,10 +46,12 @@ type RemoteConfig struct {
 	BaseURL string
 	// Guard names this guard within the application, e.g. "waitlist".
 	Guard string
-	// Token authenticates the application to the console.
-	Token  func(context.Context) (string, error)
-	Client *http.Client
-	Logger *slog.Logger
+	// APIKey is the application's project key on the console.
+	APIKey string
+	// ObserveOnly never enforces, whatever the console says, and tells it so.
+	ObserveOnly bool
+	Client      *http.Client
+	Logger      *slog.Logger
 }
 
 // RemoteSettings reads the policy from a central console and reports the
@@ -93,11 +96,8 @@ func (r *RemoteSettings) Report(g *Guard) {
 var errNoPolicy = errors.New("botguard: console unreachable, no policy known yet")
 
 func (r *RemoteSettings) Policy(ctx context.Context) (Policy, error) {
+	due := r.claim(false)
 	r.mu.Lock()
-	due := !r.syncing && !r.now().Before(r.next)
-	if due {
-		r.syncing = true
-	}
 	known, policy := r.known, r.policy
 	r.mu.Unlock()
 
@@ -114,6 +114,39 @@ func (r *RemoteSettings) Policy(ctx context.Context) (Policy, error) {
 		return Policy{}, errNoPolicy
 	}
 	return policy, nil
+}
+
+// Run syncs on schedule until ctx ends, then reports what is left, so a
+// guard shows up on the console before its first visitor and a restart loses
+// no count.
+func (r *RemoteSettings) Run(ctx context.Context) {
+	tick := time.NewTicker(retryEvery)
+	defer tick.Stop()
+	for {
+		if r.claim(false) {
+			r.sync(ctx)
+		}
+		select {
+		case <-ctx.Done():
+			if r.claim(true) {
+				last, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+				defer cancel()
+				r.sync(last)
+			}
+			return
+		case <-tick.C:
+		}
+	}
+}
+
+func (r *RemoteSettings) claim(early bool) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.syncing || (!early && r.now().Before(r.next)) {
+		return false
+	}
+	r.syncing = true
+	return true
 }
 
 func (r *RemoteSettings) sync(ctx context.Context) {
@@ -136,16 +169,12 @@ func (r *RemoteSettings) exchange(ctx context.Context) error {
 	}
 	r.mu.Unlock()
 
-	token, err := r.cfg.Token(ctx)
-	if err != nil {
-		return fmt.Errorf("token: %w", err)
-	}
-	body, _ := json.Marshal(SyncRequest{Guard: r.cfg.Guard, Counters: delta})
+	body, _ := json.Marshal(SyncRequest{Guard: r.cfg.Guard, ObserveOnly: r.cfg.ObserveOnly, Counters: delta})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.cfg.BaseURL+SyncPath, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-API-Key", r.cfg.APIKey)
 	req.Header.Set("Content-Type", "application/json")
 	res, err := r.cfg.Client.Do(req)
 	if err != nil {
@@ -166,6 +195,7 @@ func (r *RemoteSettings) exchange(ctx context.Context) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.policy, r.known = answer.Apply(), true
+	r.policy.Enforce = r.policy.Enforce && !r.cfg.ObserveOnly
 	r.next = r.now().Add(every)
 	r.sent = reading
 	return nil

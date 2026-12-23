@@ -86,3 +86,15 @@ func (s *Service) RegisterRoutes(g *echo.Group) {
 // chat agent's tools) can read/write reminders without a second connection to
 // the same rows.
 func (s *Service) Repository() domain.Repository { return s.reminders }
+
+// Create keeps a new reminder for its person, for another context that
+// makes one, such as a task made from a mail.
+func (s *Service) Create(ctx context.Context, cmd application.Create) (*domain.Reminder, error) {
+	return application.CreateReminder(ctx, s.reminders, cmd)
+}
+
+// Cancel takes back one of the person's reminders.
+func (s *Service) Cancel(ctx context.Context, userID, id string) error {
+	_, err := application.CancelReminder(ctx, s.reminders, application.Cancel{UserID: userID, ID: id})
+	return err
+}

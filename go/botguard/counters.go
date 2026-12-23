@@ -2,6 +2,8 @@ package botguard
 
 // Counters is what a guard has seen since it started.
 type Counters struct {
+	// Requests is every request the guard weighed, let through or not.
+	Requests         uint64            `json:"requests"`
 	ChallengesIssued uint64            `json:"challenges_issued"`
 	ChallengesSolved uint64            `json:"challenges_solved"`
 	RefusedChallenge uint64            `json:"refused_challenge"`
@@ -15,6 +17,7 @@ type Counters struct {
 func (g *Guard) Counters() Counters {
 	s := g.stats
 	c := Counters{
+		Requests:         s.requests.Load(),
 		ChallengesIssued: s.challengesIssued.Load(),
 		ChallengesSolved: s.challengesSolved.Load(),
 		RefusedChallenge: s.refusedChallenge.Load(),
@@ -35,6 +38,7 @@ func (g *Guard) Counters() Counters {
 // Since is what happened between an earlier reading and this one.
 func (c Counters) Since(earlier Counters) Counters {
 	d := Counters{
+		Requests:         c.Requests - earlier.Requests,
 		ChallengesIssued: c.ChallengesIssued - earlier.ChallengesIssued,
 		ChallengesSolved: c.ChallengesSolved - earlier.ChallengesSolved,
 		RefusedChallenge: c.RefusedChallenge - earlier.RefusedChallenge,
