@@ -10,6 +10,7 @@ import (
 )
 
 type stats struct {
+	requests         atomic.Uint64
 	challengesIssued atomic.Uint64
 	challengesSolved atomic.Uint64
 	refusedChallenge atomic.Uint64
@@ -43,6 +44,7 @@ func (g *Guard) WriteMetrics(w io.Writer) {
 	counter := func(name string, v uint64) {
 		fmt.Fprintf(w, "# TYPE botguard_%s counter\nbotguard_%s{audience=%q} %d\n", name, name, aud, v)
 	}
+	counter("requests_total", s.requests.Load())
 	counter("challenges_issued_total", s.challengesIssued.Load())
 	counter("challenges_solved_total", s.challengesSolved.Load())
 	counter("fail_open_total", s.failOpen.Load())

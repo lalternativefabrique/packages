@@ -1,10 +1,12 @@
 package botguard
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -376,5 +378,20 @@ func TestUnreadableSettingsNeverEnforce(t *testing.T) {
 		if w := call(h, http.MethodGet, "/", "203.0.113.30:1", nil); w.Code != http.StatusOK {
 			t.Fatalf("request %d refused while settings are unreadable: %d", i, w.Code)
 		}
+	}
+}
+
+func TestLogsCarryNoPath(t *testing.T) {
+	var logged bytes.Buffer
+	g := newGuard(t, func(c *Config) {
+		c.Settings = StaticSettings(Policy{PerMinute: 1, Burst: 1, Cost: 100})
+		c.Logger = slog.New(slog.NewTextHandler(&logged, nil))
+	})
+	h := app(g)
+	for range 3 {
+		call(h, http.MethodPost, "/invites/secret-token/join", "203.0.113.1:1", nil)
+	}
+	if !strings.Contains(logged.String(), "observe") || strings.Contains(logged.String(), "secret-token") {
+		t.Fatalf("logged %s", logged.String())
 	}
 }
