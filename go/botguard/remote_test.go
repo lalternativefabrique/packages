@@ -1,8 +1,10 @@
 package botguard
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -192,5 +194,26 @@ func TestManagedGuardFollowsTheConsole(t *testing.T) {
 	call(h, http.MethodPost, "/", "203.0.113.1:1", nil)
 	if w := call(h, http.MethodPost, "/", "203.0.113.1:1", nil); w.Code != http.StatusPreconditionRequired {
 		t.Fatalf("over budget answered %d", w.Code)
+	}
+}
+
+func TestUnreachableConsoleIsNotLoggedPerRequest(t *testing.T) {
+	c := newConsole(t, SyncResponse{})
+	c.down.Store(true)
+	r, _ := remote(c)
+	r.cfg.Logger = slog.New(slog.DiscardHandler)
+	var logged bytes.Buffer
+	g, err := New(Config{Audience: "a", Secret: make([]byte, 32), Settings: r, Logger: slog.New(slog.NewTextHandler(&logged, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := app(g)
+	for range 5 {
+		if w := call(h, http.MethodPost, "/", "203.0.113.1:1", nil); w.Code != http.StatusOK {
+			t.Fatalf("refused: %d", w.Code)
+		}
+	}
+	if logged.Len() != 0 || g.Counters().FailOpen != 5 {
+		t.Fatalf("fail-open %d, logged %s", g.Counters().FailOpen, &logged)
 	}
 }

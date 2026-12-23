@@ -317,6 +317,9 @@ func readSolution(r *http.Request) (string, error) {
 
 func (g *Guard) failOpen(r *http.Request, stage string, err error) {
 	g.stats.failOpen.Add(1)
+	if errors.Is(err, errNoPolicy) {
+		return
+	}
 	g.cfg.Logger.Warn("botguard: failing open", "stage", stage, "path", r.URL.Path, "err", err)
 }
 
