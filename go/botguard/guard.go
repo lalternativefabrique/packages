@@ -131,6 +131,7 @@ func (g *Guard) Protect(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		g.stats.requests.Add(1)
 		p, err := g.policy(r.Context())
 		if err != nil {
 			g.failOpen(r, "settings", err)
