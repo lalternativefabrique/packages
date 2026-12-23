@@ -46,7 +46,7 @@ func (g *Guard) CheckForm(r *http.Request) error {
 	}
 	p, err := g.policy(r.Context())
 	if err != nil {
-		g.failOpen(r, "settings", err)
+		g.failOpen("settings", err)
 	}
 	if g.now().UnixMilli()-ms < p.MinFormDelay.Milliseconds() {
 		g.stats.reject("too_fast")

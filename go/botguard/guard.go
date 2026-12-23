@@ -134,7 +134,7 @@ func (g *Guard) Protect(next http.Handler) http.Handler {
 		g.stats.requests.Add(1)
 		p, err := g.policy(r.Context())
 		if err != nil {
-			g.failOpen(r, "settings", err)
+			g.failOpen("settings", err)
 		}
 		net := network(g.clientAddr(r))
 		key := "net:" + net
@@ -145,7 +145,7 @@ func (g *Guard) Protect(next http.Handler) http.Handler {
 		}
 		spend, err := g.cfg.Limiter.Take(r.Context(), key, p)
 		if err != nil {
-			g.failOpen(r, "limiter", err)
+			g.failOpen("limiter", err)
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -156,7 +156,7 @@ func (g *Guard) Protect(next http.Handler) http.Handler {
 				refuse(w, http.StatusTooManyRequests, map[string]string{"error": "rate_limited"})
 				return
 			}
-			g.observe(r, key, "ceiling")
+			g.observe(key, "ceiling")
 		case spend.OverBudget && !g.hasValidToken(r, net):
 			g.stats.refusedChallenge.Add(1)
 			if p.Enforce && g.cfg.Interstitial && wantsPage(r) {
@@ -170,7 +170,7 @@ func (g *Guard) Protect(next http.Handler) http.Handler {
 				})
 				return
 			}
-			g.observe(r, key, "challenge")
+			g.observe(key, "challenge")
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -196,7 +196,7 @@ func (g *Guard) hasValidToken(r *http.Request, net string) bool {
 func (g *Guard) serveChallenge(w http.ResponseWriter, r *http.Request) {
 	p, err := g.policy(r.Context())
 	if err != nil {
-		g.failOpen(r, "settings", err)
+		g.failOpen("settings", err)
 	}
 	counter := p.MinCounter + rand.IntN(p.MaxCounter-p.MinCounter)
 	expires := g.now().Add(p.ChallengeTTL)
@@ -268,7 +268,7 @@ func (g *Guard) serveVerify(w http.ResponseWriter, r *http.Request) {
 	}
 	p, err := g.policy(r.Context())
 	if err != nil {
-		g.failOpen(r, "settings", err)
+		g.failOpen("settings", err)
 	}
 	token := g.keys.issueToken(g.cfg.Audience, network(g.clientAddr(r)), p.TokenTTL, now)
 	g.stats.challengesSolved.Add(1)
@@ -315,16 +315,16 @@ func readSolution(r *http.Request) (string, error) {
 	return text, nil
 }
 
-func (g *Guard) failOpen(r *http.Request, stage string, err error) {
+func (g *Guard) failOpen(stage string, err error) {
 	g.stats.failOpen.Add(1)
 	if errors.Is(err, errNoPolicy) {
 		return
 	}
-	g.cfg.Logger.Warn("botguard: failing open", "stage", stage, "path", r.URL.Path, "err", err)
+	g.cfg.Logger.Warn("botguard: failing open", "stage", stage, "err", err)
 }
 
-func (g *Guard) observe(r *http.Request, key, verdict string) {
-	g.cfg.Logger.Info("botguard: observe", "verdict", verdict, "client", key, "path", r.URL.Path)
+func (g *Guard) observe(key, verdict string) {
+	g.cfg.Logger.Info("botguard: observe", "verdict", verdict, "client", key)
 }
 
 func refuse(w http.ResponseWriter, status int, body any) {

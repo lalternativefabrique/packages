@@ -32,6 +32,10 @@ type ManagedConfig struct {
 // NewManaged answers a guard that observes until an operator enforces it on
 // the console, and syncs with it until ctx ends.
 func NewManaged(ctx context.Context, cfg ManagedConfig) (*Guard, error) {
+	if cfg.Logger == nil {
+		cfg.Logger = slog.Default()
+	}
+	named := cfg.Logger.With("guard", cfg.Name)
 	if len(cfg.Secret) == 0 {
 		cfg.Secret = make([]byte, 32)
 		if _, err := rand.Read(cfg.Secret); err != nil {
@@ -58,7 +62,7 @@ func NewManaged(ctx context.Context, cfg ManagedConfig) (*Guard, error) {
 		Settings:   settings,
 		ClientAddr: cfg.ClientAddr,
 		Exempt:     cfg.Exempt,
-		Logger:     cfg.Logger,
+		Logger:     named,
 	})
 	if err != nil {
 		return nil, err
