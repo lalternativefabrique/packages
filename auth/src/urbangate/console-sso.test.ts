@@ -147,6 +147,13 @@ test("the landing path stays on the product", () => {
   assert.equal(localPath(null, "/x"), "/x");
 });
 
+test("a landing path a browser would read as another host is refused", () => {
+  for (const raw of ["/\t/evil.example", "/\n/evil.example", "/\r/evil.example", "/ /evil.example"]) {
+    assert.equal(localPath(raw, "/x"), "/x");
+  }
+  assert.equal(localPath("/admin/users?tab=1#top", "/x"), "/admin/users?tab=1#top");
+});
+
 test("the callback trades the code, keeps both tokens, and lands where asked", async () => {
   const { fetchImpl, calls } = hydraStub();
   const res = await auth(fetchImpl).handler(
