@@ -6,6 +6,7 @@ export type {
   AccountDeletionSteps,
 } from "../account-deletion.ts";
 import { forwardHeaders } from "../core-proxy.ts";
+import { forgedWrite } from "./forged-write.ts";
 export { forwardHeaders } from "../core-proxy.ts";
 export { createDevAuth } from "./dev.ts";
 export type { DevAuthConfig } from "./dev.ts";
@@ -70,6 +71,12 @@ export interface UrbangateAuthConfig {
   sso?: UrbangateSsoConfig;
   /** The core as this server reaches it, e.g. http://core:4100; used by `coreFetch` and `coreProxy`. */
   coreUrl?: string;
+  /**
+   * Other origins whose pages may write here with the person's cookies, e.g.
+   * a sibling sub-domain of the same product. A browser's write from any
+   * other origin than this server's own is refused.
+   */
+  trustedOrigins?: ReadonlyArray<string>;
   /**
    * Runs once an identity is created through this product: a password
    * sign-up, or a code sent to an unknown address. `headers` carries the new
@@ -1869,6 +1876,8 @@ export function createUrbangateAuth(
     const path = new URL(request.url).pathname.replace(/\/$/, "");
     const suffix = path.slice(path.indexOf("/api/auth/") + "/api/auth/".length);
     if (suffix === "sign-in/social") return failure("not_supported", 501);
+    if (forgedWrite(request, config.trustedOrigins))
+      return failure("cross_site_write", 403);
     const relayed = BOTGUARD_ROUTES[`${request.method} ${suffix}`];
     if (relayed) return botguard(request, relayed);
     const route = routes[`${request.method} ${suffix}`];
@@ -1923,6 +1932,8 @@ export function createUrbangateAuth(
           return resolved.rolesUnknown
             ? failure("identity_provider_unavailable", 503)
             : failure("forbidden", 403);
+        } else if (forgedWrite(request, config.trustedOrigins)) {
+          return failure("cross_site_write", 403);
         } else {
           headers.set("authorization", `Bearer ${token.token}`);
         }
