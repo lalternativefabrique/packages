@@ -62,6 +62,10 @@ scopes:
     - "review/**"
     - "pnpm-lock.yaml"
     - "pnpm-workspace.yaml"
+  pages:
+    - "pages/**"
+    - "pnpm-lock.yaml"
+    - "pnpm-workspace.yaml"
   connect-react:
     - "connect/**"
     - "pnpm-lock.yaml"
@@ -191,6 +195,15 @@ steps:
       npx -y pnpm@11.3.0 --filter @lalternative/review test
       npx -y pnpm@11.3.0 --filter @lalternative/review typecheck
       npx -y pnpm@11.3.0 --filter @lalternative/review build
+
+  - name: pages
+    scope: [pages]
+    tools: [node, pnpm]
+    run: |
+      CI=true pnpm install --frozen-lockfile
+      pnpm --filter @lalternative/pages test
+      pnpm --filter @lalternative/pages typecheck
+      pnpm --filter @lalternative/pages build
 
   - name: connect-react
     scope: [connect-react]

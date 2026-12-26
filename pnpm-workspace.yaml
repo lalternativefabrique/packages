@@ -13,6 +13,7 @@ packages:
   - "review"
   - "meet"
   - "booking"
+  - "pages"
 allowBuilds:
   '@openapitools/openapi-generator-cli': true
   '@scarf/scarf': false

@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; }
+body { margin: 0; background: light-dark(oklch(0.985 0 0), oklch(0.155 0 0)); color: light-dark(oklch(0.2 0 0), oklch(0.955 0 0)); font: 13px/1.5 "Geist Variable", Geist, system-ui, sans-serif; }
+.add { display: block; margin: 8px 12px 8px auto; height: 28px; padding: 0 10px; border: 1px solid light-dark(oklch(0.9 0 0), oklch(1 0 0 / 14%)); border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.lp-page { border-top: 1px solid light-dark(oklch(0.93 0 0), oklch(1 0 0 / 8%)); }
+details { padding: 16px; }
+pre { overflow-x: auto; }
+nav { overflow-x: auto; white-space: nowrap; display: flex; align-items: center; gap: 4px; padding: 0 12px; }
+nav button { flex: none; }
+nav button:not(.add) { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+nav button[aria-pressed="true"] { background: light-dark(oklch(0.955 0 0), oklch(0.22 0 0)); }
+.night { color-scheme: dark; --pages-surface: oklch(0.218 0.006 197); --pages-raised: oklch(0.289 0.018 166); --pages-ink: oklch(0.95 0.006 150); --pages-ink-2: oklch(0.74 0.012 155); --pages-ink-3: oklch(0.74 0.012 155); --pages-line: oklch(0.382 0.017 173); --pages-accent: oklch(0.835 0.06 160); }
+.day { color-scheme: light; --pages-surface: oklch(0.985 0.003 150); --pages-raised: oklch(0.96 0.005 150); --pages-ink: oklch(0.2 0.01 160); --pages-ink-2: oklch(0.45 0.012 160); --pages-ink-3: oklch(0.45 0.012 160); --pages-line: oklch(0.87 0.008 155); --pages-accent: oklch(0.45 0.1 160); --pages-heading-font: "Instrument Serif", Georgia, serif; --pages-heading-weight: 400; }
