@@ -1,3 +1,5 @@
+import { BOTGUARD_TOKEN_HEADER, earnToken, heldToken } from './botguard.js';
+
 export const DEFAULT_HELP_ENDPOINT = 'https://clients.kaiin.fr';
 export const DEFAULT_CHAT_ENDPOINT = 'https://chat.messag.eco';
 
@@ -47,30 +49,43 @@ export interface HelpMessage {
   who?: string;
 }
 
-export function helpUrl(cfg: HelpConfig, action: 'turns' | 'escalate'): string {
+export function helpUrl(cfg: HelpConfig, action: 'turns' | 'escalate' | 'botguard'): string {
   const base = (cfg.endpoint || DEFAULT_HELP_ENDPOINT).replace(/\/+$/, '');
   return `${base}/v1/help/${encodeURIComponent(cfg.app)}/${action}`;
 }
 
 export function errorKindForStatus(status: number): HelpErrorKind {
-  if (status === 429) return 'rate_limited';
+  if (status === 429 || status === 428) return 'rate_limited';
   if (status === 409) return 'unavailable';
   if (status === 401 || status === 403) return 'unauthorized';
   return 'server';
 }
 
-async function postJson<T>(cfg: HelpConfig, url: string, body: unknown, headers: Record<string, string> = {}): Promise<T> {
+async function postJson<T>(
+  cfg: HelpConfig,
+  action: 'turns' | 'escalate',
+  body: unknown,
+  headers: Record<string, string> = {},
+): Promise<T> {
   const doFetch = cfg.fetch ?? fetch;
-  let res: Response;
-  try {
-    res = await doFetch(url, {
-      method: 'POST',
-      credentials: 'omit',
-      headers: { 'Content-Type': 'application/json', ...headers },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    throw new HelpError('network');
+  const guard = helpUrl(cfg, 'botguard');
+  const send = async (token: string | null): Promise<Response> => {
+    try {
+      return await doFetch(helpUrl(cfg, action), {
+        method: 'POST',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'application/json', ...headers, ...(token ? { [BOTGUARD_TOKEN_HEADER]: token } : {}) },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      throw new HelpError('network');
+    }
+  };
+  const token = heldToken(guard);
+  let res = await send(token);
+  if (res.status === 428) {
+    const earned = await earnToken(guard, token, doFetch).catch(() => null);
+    if (earned) res = await send(earned);
   }
   if (!res.ok) throw new HelpError(errorKindForStatus(res.status), res.status);
   try {
@@ -81,7 +96,7 @@ async function postJson<T>(cfg: HelpConfig, url: string, body: unknown, headers:
 }
 
 export async function sendHelpTurn(cfg: HelpConfig, req: HelpTurnRequest): Promise<HelpTurnResponse> {
-  const res = await postJson<HelpTurnResponse>(cfg, helpUrl(cfg, 'turns'), req);
+  const res = await postJson<HelpTurnResponse>(cfg, 'turns', req);
   if (typeof res?.conversation_id !== 'string' || typeof res.reply !== 'string') throw new HelpError('server');
   return res;
 }
@@ -91,7 +106,7 @@ export async function escalateHelp(
   token: string,
   req: HelpEscalateRequest,
 ): Promise<HelpEscalateResponse> {
-  const res = await postJson<HelpEscalateResponse>(cfg, helpUrl(cfg, 'escalate'), req, {
+  const res = await postJson<HelpEscalateResponse>(cfg, 'escalate', req, {
     Authorization: `Bearer ${token}`,
   });
   if (typeof res?.room !== 'string' || typeof res.uri !== 'string') throw new HelpError('server');
