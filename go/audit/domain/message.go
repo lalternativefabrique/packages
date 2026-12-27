@@ -17,6 +17,9 @@ const (
 	HeaderObject       = "Nakr-Audit-Object"
 	HeaderDetail       = "Nakr-Audit-Detail"
 	headerMsgID        = "Nats-Msg-Id"
+
+	headerPrefix  = "Nakr-Audit"
+	renamedPrefix = "Alliag-Audit"
 )
 
 const (
@@ -28,11 +31,20 @@ type Headers interface {
 	Get(key string) string
 }
 
+// renamed reads a header under the name publishers are moving to, then under
+// the one they still set, so either side can be deployed first.
+func renamed(headers Headers, key string) string {
+	if value := headers.Get(renamedPrefix + strings.TrimPrefix(key, headerPrefix)); value != "" {
+		return value
+	}
+	return headers.Get(key)
+}
+
 // FromMessage reads the entry a published event asks for. ok is false for an
 // event not marked for the journal; an error means the mark is there but the
 // entry it carries cannot be journaled.
 func FromMessage(subject string, headers Headers, data []byte, received time.Time) (Entry, bool, error) {
-	if headers == nil || headers.Get(HeaderAudit) != "true" {
+	if headers == nil || renamed(headers, HeaderAudit) != "true" {
 		return Entry{}, false, nil
 	}
 	var envelope struct {
@@ -43,16 +55,16 @@ func FromMessage(subject string, headers Headers, data []byte, received time.Tim
 	_ = json.Unmarshal(data, &envelope)
 	e := Entry{
 		ID:           firstOf(headers.Get(headerMsgID), envelope.EventID, envelope.ID),
-		Organization: headers.Get(HeaderOrganization),
-		Actor:        headers.Get(HeaderActor),
-		Object:       headers.Get(HeaderObject),
+		Organization: renamed(headers, HeaderOrganization),
+		Actor:        renamed(headers, HeaderActor),
+		Object:       renamed(headers, HeaderObject),
 		Action:       ActionOf(subject),
 		At:           envelope.OccurredAt,
 	}
 	if e.At.IsZero() {
 		e.At = received
 	}
-	if raw := headers.Get(HeaderDetail); raw != "" {
+	if raw := renamed(headers, HeaderDetail); raw != "" {
 		detail, err := detailOf(raw)
 		if err != nil {
 			return Entry{}, true, err

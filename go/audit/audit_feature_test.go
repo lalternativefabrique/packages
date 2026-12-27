@@ -78,6 +78,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	sc.Step(`^(\w+) is a member of "([^"]*)" who manages nothing$`, func(string, string) {})
 	sc.Step(`^the bus delivers "([^"]*)" with id "([^"]*)" by (\w+) on "([^"]*)" in "([^"]*)"$`, w.delivers)
 	sc.Step(`^the bus delivers "([^"]*)" with id "([^"]*)" by (\w+) on "([^"]*)" in "([^"]*)" and a detail of (\d+) characters$`, w.deliversWithDetail)
+	sc.Step(`^the bus delivers "([^"]*)" marked as Alliag with id "([^"]*)" by (\w+) on "([^"]*)" in "([^"]*)"$`, w.deliversAsAlliag)
 	sc.Step(`^the bus delivers an unmarked "([^"]*)" with id "([^"]*)"$`, w.deliversUnmarked)
 	sc.Step(`^the bus delivered (\d+) marked events in "([^"]*)"$`, w.delivered)
 	sc.Step(`^the recorder refuses it for good$`, w.refusedForGood)
@@ -110,6 +111,14 @@ func marked(id, actor, object, org string) nats.Header {
 
 func (w *world) delivers(subject, id, actor, object, org string) {
 	w.handle(subject, marked(id, actor, object, org), []byte(`{"payload":{}}`))
+}
+
+func (w *world) deliversAsAlliag(subject, id, actor, object, org string) {
+	h := nats.Header{}
+	for key, values := range marked(id, actor, object, org) {
+		h[strings.Replace(key, "Nakr-", "Alliag-", 1)] = values
+	}
+	w.handle(subject, h, []byte(`{"payload":{}}`))
 }
 
 func (w *world) deliversWithDetail(subject, id, actor, object, org string, size int) {
