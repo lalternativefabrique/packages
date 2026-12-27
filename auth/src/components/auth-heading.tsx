@@ -23,7 +23,7 @@ export function AuthHeading({
   titleClassName = "text-[2rem] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[2.25rem]",
 }: AuthHeadingProps) {
   return (
-    <header className="space-y-2.5 text-center">
+    <header className="space-y-2.5 text-center [overflow-wrap:anywhere]">
       <h1 className={titleClassName}>{title}</h1>
       {subtitle && (
         <p className="text-balance text-[0.9375rem] leading-relaxed text-muted-foreground">
