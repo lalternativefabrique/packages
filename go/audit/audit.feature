@@ -14,6 +14,11 @@ Feature: An organization keeps a journal of who did what
     And the bus delivers "events.nakr.organization.member_invited" with id "e1" by Ana on "person/carla" in "acme"
     Then the journal of "acme" holds 1 entry
 
+  Scenario: An event marked under the Alliag name is read the same way
+    When the bus delivers "events.alliag.organization.member_invited" marked as Alliag with id "e5" by Ana on "person/carla" in "acme"
+    Then the journal of "acme" holds 1 entry
+    And entry 1 is "organization.member_invited" by Ana on "person/carla"
+
   Scenario: An event without the mark is left alone
     When the bus delivers an unmarked "events.nakr.notes.saved" with id "n1"
     Then the journal of "acme" holds 0 entries
