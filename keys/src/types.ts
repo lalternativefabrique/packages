@@ -44,6 +44,7 @@ export interface KeysCopy {
   revoke: string;
   revoking: string;
   confirmRevoke: (label: string) => string;
+  cancel: string;
   secretTitle: string;
   secretWarning: string;
   copy: string;

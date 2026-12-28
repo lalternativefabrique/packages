@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { httpTransport } from "./transport";
 import { useAppKeys } from "./use-app-keys";
 import { defaultCopy } from "./copy";
@@ -6,9 +6,12 @@ import type { KeysCopy, KeysTransport } from "./types";
 import {
   ALERT,
   BADGE,
+  BUTTON_CONFIRM_CANCEL,
+  BUTTON_CONFIRM_DANGER,
   BUTTON_PRIMARY,
   BUTTON_ROW_DANGER,
   BUTTON_SECONDARY,
+  CONFIRM_ROW,
   INPUT,
   PAGE_TITLE,
   ROW,
@@ -26,6 +29,8 @@ export interface AppKeysProps {
   transport?: KeysTransport;
   copy?: Partial<KeysCopy>;
   className?: string;
+  /** Environment variable the secret is shown and copied with, as `NAME=secret`. */
+  envName?: string;
 }
 
 function formatDate(value: string | null) {
@@ -45,6 +50,7 @@ export function AppKeys({
   transport,
   copy,
   className,
+  envName,
 }: AppKeysProps) {
   const wire = useMemo(
     () => transport ?? httpTransport(endpoint),
@@ -55,12 +61,23 @@ export function AppKeys({
     useAppKeys(wire);
   const [label, setLabel] = useState("");
   const [copied, setCopied] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
 
   const busy = status === "working";
+  const secret = created
+    ? envName
+      ? `${envName}=${created.secret}`
+      : created.secret
+    : "";
 
   const submit = async () => {
     await create(label);
     setLabel("");
+  };
+
+  const confirmRevocation = async (id: string) => {
+    await revoke(id);
+    setConfirming(null);
   };
 
   return (
@@ -108,7 +125,7 @@ export function AppKeys({
             </p>
           </div>
           <code className="block break-all rounded-lg border bg-background px-3 py-2.5 font-mono text-xs leading-relaxed select-all">
-            {created.secret}
+            {secret}
           </code>
           <div className="flex flex-wrap gap-2">
             <button
@@ -116,7 +133,7 @@ export function AppKeys({
               className={BUTTON_PRIMARY}
               onClick={() => {
                 void navigator.clipboard
-                  ?.writeText(created.secret)
+                  ?.writeText(secret)
                   .then(() => setCopied(true))
                   .catch(() => setCopied(false));
               }}
@@ -183,45 +200,79 @@ export function AppKeys({
                 </tr>
               ) : (
                 keys.map((key) => (
-                  <tr key={key.id} className={ROW}>
-                    <td className={`${TD} font-medium`}>{key.label}</td>
-                    <td className={TD}>
-                      <code className="font-mono text-xs text-muted-foreground">
-                        {key.id}
-                      </code>
-                    </td>
-                    <td className={TD}>
-                      {key.scopes.length === 0 ? (
-                        <span className="text-muted-foreground">—</span>
-                      ) : (
-                        <div className="flex flex-wrap gap-1">
-                          {key.scopes.map((scope) => (
-                            <span key={scope} className={BADGE}>
-                              {scope}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                    <td className={TD_NUM}>{formatDate(key.createdAt)}</td>
-                    <td className={TD_NUM}>
-                      {key.expiresAt ? formatDate(key.expiresAt) : text.never}
-                    </td>
-                    <td className={`${TD} text-right`}>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className={BUTTON_ROW_DANGER}
-                        onClick={() => {
-                          if (window.confirm(text.confirmRevoke(key.label))) {
-                            void revoke(key.id);
-                          }
-                        }}
-                      >
-                        {busy ? text.revoking : text.revoke}
-                      </button>
-                    </td>
-                  </tr>
+                  <Fragment key={key.id}>
+                    <tr className={ROW}>
+                      <td className={`${TD} font-medium`}>{key.label}</td>
+                      <td className={TD}>
+                        <code className="font-mono text-xs text-muted-foreground">
+                          {key.id}
+                        </code>
+                      </td>
+                      <td className={TD}>
+                        {key.scopes.length === 0 ? (
+                          <span className="text-muted-foreground">—</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1">
+                            {key.scopes.map((scope) => (
+                              <span key={scope} className={BADGE}>
+                                {scope}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td className={TD_NUM}>{formatDate(key.createdAt)}</td>
+                      <td className={TD_NUM}>
+                        {key.expiresAt ? formatDate(key.expiresAt) : text.never}
+                      </td>
+                      <td className={`${TD} text-right`}>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className={BUTTON_ROW_DANGER}
+                          onClick={() => setConfirming(key.id)}
+                        >
+                          {busy ? text.revoking : text.revoke}
+                        </button>
+                      </td>
+                    </tr>
+                    {confirming === key.id && (
+                      <tr className={CONFIRM_ROW}>
+                        <td colSpan={6} className={TD}>
+                          <div
+                            role="group"
+                            aria-label={text.confirmRevoke(key.label)}
+                            className="flex flex-wrap items-center gap-3"
+                            onKeyDown={(event) => {
+                              if (event.key === "Escape" && !busy)
+                                setConfirming(null);
+                            }}
+                          >
+                            <p className="min-w-0 flex-1 basis-64 text-sm">
+                              {text.confirmRevoke(key.label)}
+                            </p>
+                            <button
+                              type="button"
+                              autoFocus
+                              disabled={busy}
+                              className={BUTTON_CONFIRM_CANCEL}
+                              onClick={() => setConfirming(null)}
+                            >
+                              {text.cancel}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              className={BUTTON_CONFIRM_DANGER}
+                              onClick={() => void confirmRevocation(key.id)}
+                            >
+                              {busy ? text.revoking : text.revoke}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 ))
               )}
             </tbody>

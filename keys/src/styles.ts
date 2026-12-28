@@ -46,3 +46,15 @@ export const BADGE =
 export const BUTTON_ROW_DANGER =
   "rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors " +
   "hover:bg-destructive/10 hover:text-destructive disabled:opacity-50";
+
+export const CONFIRM_ROW = "border-b bg-destructive/5 last:border-0";
+
+export const BUTTON_CONFIRM_DANGER =
+  "inline-flex shrink-0 items-center justify-center rounded-lg border border-destructive/40 px-3 py-1.5 " +
+  "text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50 " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/30";
+
+export const BUTTON_CONFIRM_CANCEL =
+  "inline-flex shrink-0 items-center justify-center rounded-lg border px-3 py-1.5 " +
+  "text-xs font-medium transition-colors hover:bg-foreground/5 disabled:opacity-50 " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30";

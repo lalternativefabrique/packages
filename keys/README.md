@@ -94,7 +94,8 @@ Never turn that 503 into "key revoked". The key still works.
 ```
 
 `KeysTransport` is three functions; supply them and the HTTP client is unused.
-`copy` overrides any subset of the French defaults. No CSS ships with the
+`copy` overrides any subset of the French defaults. `envName="APP_KEY"` shows
+and copies a new secret as `APP_KEY=…`, ready for an environment file. No CSS ships with the
 package: the markup is plain, and your own styles apply.
 
 ## Before this works at all
