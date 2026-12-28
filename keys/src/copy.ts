@@ -18,6 +18,7 @@ export const defaultCopy: KeysCopy = {
   revoking: "Révocation…",
   confirmRevoke: (label) =>
     `Révoquer « ${label} » ? Le code qui s'en sert cessera d'être accepté, et cette clé ne peut pas être rétablie.`,
+  cancel: "Annuler",
   secretTitle: "Voici ta clé",
   secretWarning:
     "Copie-la maintenant. Elle ne sera plus jamais affichée, et personne ne peut la retrouver.",
