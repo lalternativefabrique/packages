@@ -88,6 +88,8 @@ scopes:
     - "go/webhooks/**"
   go-textdiff:
     - "go/textdiff/**"
+  maildoc:
+    - "go/maildoc/**"
   pdftext:
     - "go/pdftext/**"
   docfacts:
@@ -442,6 +444,15 @@ steps:
     tools: [go]
     run: |
       cd go/textdiff
+      test -z "$(gofmt -l .)"
+      go vet ./...
+      go test -count=1 ./...
+
+  - name: maildoc
+    scope: [maildoc]
+    tools: [go]
+    run: |
+      cd go/maildoc
       test -z "$(gofmt -l .)"
       go vet ./...
       go test -count=1 ./...
