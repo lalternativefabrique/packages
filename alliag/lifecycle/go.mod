@@ -6,7 +6,7 @@ require (
 	github.com/jackc/pgx/v5 v5.10.0
 	github.com/lalternative/packages/alliag/sdk-go v0.0.0-20270101110444-3ba71431dfce
 	github.com/lalternative/packages/lungor/sdk-go v0.41.0
-	github.com/lalternativefabrique/eventkit v0.10.0
+	github.com/lalternativefabrique/eventkit v0.13.1
 	github.com/nats-io/nats.go v1.52.0
 )
 

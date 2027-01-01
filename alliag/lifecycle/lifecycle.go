@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"time"
 
 	sdk "github.com/lalternative/packages/alliag/sdk-go"
@@ -88,10 +89,15 @@ func (l *Lifecycle) SignedUp(ctx context.Context, p Person) error {
 	return l.put(ctx, subjectSignUp, "", signUp{Person: p, At: time.Now().UTC()})
 }
 
+type departure struct {
+	ID string    `json:"id"`
+	At time.Time `json:"at"`
+}
+
 // Left queues the erasure of a person, under every id Alliag may know them by.
 func (l *Lifecycle) Left(ctx context.Context, ids ...string) error {
 	for _, id := range ids {
-		if err := l.put(ctx, subjectLeft, "", Person{ID: id}); err != nil {
+		if err := l.put(ctx, subjectLeft, "", departure{ID: id, At: time.Now().UTC()}); err != nil {
 			return err
 		}
 	}
@@ -125,16 +131,24 @@ func (l *Lifecycle) put(ctx context.Context, subject, id string, v any) error {
 // Run tells Alliag what is queued until ctx ends.
 func (l *Lifecycle) Run(ctx context.Context, nc *nats.Conn) {
 	for _, h := range []consumer.EventHandler{
-		&handler[signUp]{"alliag-signed-up", subjectSignUp, l.tellSignUp},
-		&handler[Person]{"alliag-left", subjectLeft, l.tellLeft},
-		&handler[lungor.Delivery]{"alliag-billing", subjectBilling, l.tellBilling},
+		&handler[signUp]{"alliag-signed-up", subjectSignUp, maxTries, l.tellSignUp},
+		&handler[departure]{"alliag-left", subjectLeft, untilTold, l.tellLeft},
+		&handler[lungor.Delivery]{"alliag-billing", subjectBilling, maxTries, l.tellBilling},
 	} {
 		go consumer.Run(ctx, nc, h, l.cfg.Consumer)
 	}
 }
 
+const (
+	// maxTries holds through about three days of an unreachable Alliag.
+	maxTries = 12
+	// untilTold keeps an erasure queued until Alliag has done it.
+	untilTold = -1
+)
+
 type handler[T any] struct {
 	name, subject string
+	tries         int
 	tell          func(context.Context, T) error
 }
 
@@ -142,8 +156,7 @@ func (h *handler[T]) Name() string        { return h.name }
 func (h *handler[T]) Subject() string     { return h.subject }
 func (h *handler[T]) DurableName() string { return h.name }
 
-// MaxDeliver holds through about four days of an unreachable Alliag.
-func (h *handler[T]) MaxDeliver() int { return 12 }
+func (h *handler[T]) MaxDeliver() int { return h.tries }
 
 func (h *handler[T]) Handle(ctx context.Context, msg *nats.Msg) error {
 	var v T
@@ -151,11 +164,20 @@ func (h *handler[T]) Handle(ctx context.Context, msg *nats.Msg) error {
 		return consumer.Permanent(fmt.Errorf("alliag: decode %s: %w", msg.Subject, err))
 	}
 	err := h.tell(ctx, v)
-	var refused *sdk.Error
-	if errors.Is(err, ErrNobody) || errors.As(err, &refused) && !refused.Temporary() {
+	if h.tries != untilTold && hopeless(err) {
 		return consumer.Permanent(err)
 	}
 	return err
+}
+
+// hopeless leaves out a refused key: once it is replaced, the same thing goes
+// through.
+func hopeless(err error) bool {
+	var refused *sdk.Error
+	if !errors.As(err, &refused) {
+		return errors.Is(err, ErrNobody)
+	}
+	return !refused.Temporary() && refused.Status != http.StatusUnauthorized && refused.Status != http.StatusForbidden
 }
 
 func (l *Lifecycle) tellSignUp(ctx context.Context, s signUp) error {
@@ -163,7 +185,9 @@ func (l *Lifecycle) tellSignUp(ctx context.Context, s signUp) error {
 	return err
 }
 
-func (l *Lifecycle) tellLeft(ctx context.Context, p Person) error {
-	_, err := l.cfg.Client.Forget(ctx, p.ID)
-	return err
+func (l *Lifecycle) tellLeft(ctx context.Context, d departure) error {
+	if _, err := l.cfg.Client.Forget(ctx, d.ID); err != nil {
+		return fmt.Errorf("alliag: %s asked to be erased %s ago and is not yet: %w", d.ID, time.Since(d.At).Round(time.Minute), err)
+	}
+	return nil
 }

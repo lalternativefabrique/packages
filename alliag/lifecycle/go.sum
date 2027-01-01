@@ -22,8 +22,8 @@ github.com/lalternative/packages/alliag/sdk-go v0.0.0-20270101110444-3ba71431dfc
 github.com/lalternative/packages/alliag/sdk-go v0.0.0-20270101110444-3ba71431dfce/go.mod h1:lqvJy2heqZD5DsruDeBVZehuz/RcBGHUuwdNASNHtpM=
 github.com/lalternative/packages/lungor/sdk-go v0.41.0 h1:G3bS2okuP2/WjDhFeu8Y8y5RdG31F87efsM8wCvsebA=
 github.com/lalternative/packages/lungor/sdk-go v0.41.0/go.mod h1:qzxJ5FUw6+RHgVvjrOYGDcrSPIHlcwh7K3hgTARe5GI=
-github.com/lalternativefabrique/eventkit v0.10.0 h1:sF9mP/8Yw5lGnEIGB9TbCp2sZLs0fTqkmts3Guhm3K0=
-github.com/lalternativefabrique/eventkit v0.10.0/go.mod h1:c0I+GMopWp7SYnUng7C4+OPJzwBMCAVd6Syz6MEHdu0=
+github.com/lalternativefabrique/eventkit v0.13.1 h1:UBZS7lWBNPSvqC8u5FOAW1POlQ/go1tY7DsA733iOCg=
+github.com/lalternativefabrique/eventkit v0.13.1/go.mod h1:c0I+GMopWp7SYnUng7C4+OPJzwBMCAVd6Syz6MEHdu0=
 github.com/nats-io/nats.go v1.52.0 h1:n3avV4VBsCgsdwh71TppsTwtv+QdPs7ntSKM8qJLGsc=
 github.com/nats-io/nats.go v1.52.0/go.mod h1:26HypzazeOkyO3/mqd1zZd53STJN0EjCYF9Uy2ZOBno=
 github.com/nats-io/nkeys v0.4.15 h1:JACV5jRVO9V856KOapQ7x+EY8Jo3qw1vJt/9Jpwzkk4=

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -57,7 +58,7 @@ func delivery(kind, who, more string) lungor.Delivery {
 
 func billing(l *Lifecycle, d lungor.Delivery) error {
 	data, _ := json.Marshal(d)
-	h := &handler[lungor.Delivery]{"b", subjectBilling, l.tellBilling}
+	h := &handler[lungor.Delivery]{"b", subjectBilling, maxTries, l.tellBilling}
 	return h.Handle(context.Background(), &nats.Msg{Data: data})
 }
 
@@ -111,6 +112,29 @@ func TestOnlyWhatMayPassLaterIsTriedAgain(t *testing.T) {
 	nobody, _ := lifecycle(t, http.StatusAccepted)
 	if err := billing(nobody, delivery(lungor.EventSubscriptionRenewed, "gone", "")); !errors.Is(err, consumer.ErrPermanent) {
 		t.Errorf("someone who is gone is looked for again: %v", err)
+	}
+}
+
+func TestARefusedKeyLosesNothing(t *testing.T) {
+	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+		l, _ := lifecycle(t, status)
+		if err := billing(l, delivery(lungor.EventSubscriptionRenewed, "local-1", "")); err == nil || errors.Is(err, consumer.ErrPermanent) {
+			t.Errorf("a payment is lost on %d: %v", status, err)
+		}
+	}
+}
+
+func TestAnErasureStaysQueuedUntilDone(t *testing.T) {
+	asked, _ := json.Marshal(departure{ID: "p1", At: time.Now().Add(-50 * time.Hour)})
+	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity, http.StatusServiceUnavailable} {
+		l, _ := lifecycle(t, status)
+		h := &handler[departure]{"l", subjectLeft, untilTold, l.tellLeft}
+		if err := h.Handle(t.Context(), &nats.Msg{Data: asked}); err == nil || errors.Is(err, consumer.ErrPermanent) || !strings.Contains(err.Error(), "p1 asked to be erased 50h0m0s ago") {
+			t.Errorf("an erasure is lost on %d: %v", status, err)
+		}
+		if h.MaxDeliver() != -1 {
+			t.Errorf("an erasure is given up after %d tries", h.MaxDeliver())
+		}
 	}
 }
 
