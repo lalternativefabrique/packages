@@ -73,6 +73,17 @@ test('each moment goes under the name Alliag knows', async () => {
   })
 })
 
+test('a moment keeps the name the app gives it, and may happen twice', async () => {
+  const { sent, client } = alliag()
+  await client.track({ personId: 'p1', moment: 'Domain added' })
+  await client.track({ personId: 'p1', moment: 'Domain added' })
+  await client.track({ personId: 'p1', moment: 'First mail sent', eventId: 'first-mail-p1' })
+  assert.equal(sent[0].url, 'https://api.example/v1/events/person.tracked')
+  assert.equal(sent[0].body?.moment, 'Domain added')
+  assert.notEqual(sent[0].body?.event_id, sent[1].body?.event_id)
+  assert.equal(sent[2].body?.event_id, 'first-mail-p1')
+})
+
 test('what Alliag could not answer is sent again, unchanged', async () => {
   const { sent, client } = alliag('down', 503)
   assert.equal(await client.signedUp({ personId: 'p1' }), 'recorded')

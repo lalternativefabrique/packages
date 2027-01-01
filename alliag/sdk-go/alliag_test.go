@@ -88,6 +88,19 @@ func TestEachMomentGoesUnderTheNameAlliagKnows(t *testing.T) {
 	}
 }
 
+func TestAMomentKeepsTheNameTheAppGivesItAndMayHappenTwice(t *testing.T) {
+	c, got := server(t)
+	for range 2 {
+		if _, err := c.Track(t.Context(), Tracked{Event: Event{PersonID: "p1"}, Moment: "Domain added"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, second := (*got)[0], (*got)[1]
+	if first.path != "/v1/events/person.tracked" || first.body["moment"] != "Domain added" || first.body["event_id"] == second.body["event_id"] {
+		t.Fatalf("sent %+v", *got)
+	}
+}
+
 func TestASubscriptionEventNeedsAnID(t *testing.T) {
 	c, got := server(t)
 	if _, err := c.Renewed(t.Context(), Subscription{Event: Event{PersonID: "p1"}}); !errors.Is(err, ErrNoEvent) || len(*got) != 0 {

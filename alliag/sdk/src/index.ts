@@ -59,6 +59,11 @@ export interface Canceled extends Subscription {
   cancelAtPeriodEnd?: boolean
 }
 
+export interface Tracked extends Person, Happened {
+  /** The name you give the moment, shown as is in the person's history; 80 characters at most. */
+  moment: string
+}
+
 /** `duplicate`: this event id was already received. `forgotten`: the person was erased, nothing is kept. */
 export type Status = 'recorded' | 'duplicate' | 'forgotten'
 
@@ -86,6 +91,8 @@ export interface Alliag {
   renewed(event: Subscription): Promise<Status>
   paymentFailed(event: Subscription): Promise<Status>
   canceled(event: Canceled): Promise<Status>
+  /** A moment of your own. It shows in the history and changes neither the person's stage nor a figure. */
+  track(event: Tracked): Promise<Status>
   /** Erases the person from this app in Alliag, for good. */
   forget(personId: string): Promise<Status>
 }
@@ -136,6 +143,7 @@ export function createAlliag(config: AlliagConfig): Alliag {
     renewed: async (e) => tell('subscription.renewed', e.eventId, e),
     paymentFailed: async (e) => tell('subscription.past_due', e.eventId, e),
     canceled: async (e) => tell('subscription.canceled', e.eventId, e),
+    track: async (e) => tell('person.tracked', e.eventId ?? crypto.randomUUID(), e),
     forget: async (personId) => {
       if (!personId) throw new Error('alliag: no personId')
       return send('DELETE', `/v1/people/${encodeURIComponent(personId)}`)

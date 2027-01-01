@@ -6,6 +6,7 @@ package alliag
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -94,6 +95,13 @@ type Purchased struct {
 	Label       string `json:"label,omitempty"`
 }
 
+// Tracked is a moment the app names itself.
+type Tracked struct {
+	Event
+	// Moment shows as is in the person's history; 80 characters at most.
+	Moment string `json:"moment"`
+}
+
 type Interval string
 
 const (
@@ -171,6 +179,14 @@ func (c *Client) PaymentFailed(ctx context.Context, e Subscription) (Status, err
 
 func (c *Client) Canceled(ctx context.Context, e Canceled) (Status, error) {
 	return c.billing(ctx, "subscription.canceled", e)
+}
+
+// Track tells a moment of the app's own. It shows in the person's history and
+// changes neither their stage nor a figure. Without an EventID, each call is
+// a new moment.
+func (c *Client) Track(ctx context.Context, e Tracked) (Status, error) {
+	e.Event = c.fill(e.Event, rand.Text())
+	return c.tell(ctx, "person.tracked", e)
 }
 
 // Forget erases the person from this app in Alliag, for good.
