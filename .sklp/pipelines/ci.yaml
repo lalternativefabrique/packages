@@ -70,6 +70,12 @@ scopes:
     - "connect/**"
     - "pnpm-lock.yaml"
     - "pnpm-workspace.yaml"
+  alliag-sdk:
+    - "alliag/sdk/**"
+    - "pnpm-lock.yaml"
+    - "pnpm-workspace.yaml"
+  alliag-sdk-go:
+    - "alliag/sdk-go/**"
   nakoda-sdk:
     - "nakoda/**"
     - "pnpm-lock.yaml"
@@ -215,6 +221,15 @@ steps:
       pnpm --filter @lalternative/connect test
       pnpm --filter @lalternative/connect typecheck
       pnpm --filter @lalternative/connect build
+
+  - name: alliag-sdk
+    scope: [alliag-sdk]
+    tools: [node, pnpm]
+    run: |
+      CI=true pnpm install --frozen-lockfile
+      pnpm --filter @lalternative/alliag-sdk test
+      pnpm --filter @lalternative/alliag-sdk typecheck
+      pnpm --filter @lalternative/alliag-sdk build
 
   - name: nakoda-sdk
     scope: [nakoda-sdk]
@@ -561,6 +576,15 @@ steps:
     run: |
       cd skalpai/sdk-go
       go build ./...
+      go vet ./...
+      go test -count=1 ./...
+
+  - name: alliag-sdk-go
+    scope: [alliag-sdk-go]
+    tools: [go]
+    run: |
+      cd alliag/sdk-go
+      test -z "$(gofmt -l .)"
       go vet ./...
       go test -count=1 ./...
 
