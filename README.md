@@ -24,6 +24,7 @@ Tell Alliag what happens in a person's life with an app, from its server: sign-u
 | --- | --- |
 | `sdk` | Node, Bun and Deno (`@lalternative/alliag-sdk`) |
 | `sdk-go` | `go get github.com/lalternative/packages/alliag/sdk-go` |
+| `lifecycle` | Go apps with a JetStream: sign-ups, Lungor subscriptions and erasures, queued until Alliag answers |
 
 ## pages
 

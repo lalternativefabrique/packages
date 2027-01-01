@@ -76,6 +76,8 @@ scopes:
     - "pnpm-workspace.yaml"
   alliag-sdk-go:
     - "alliag/sdk-go/**"
+  alliag-lifecycle:
+    - "alliag/lifecycle/**"
   nakoda-sdk:
     - "nakoda/**"
     - "pnpm-lock.yaml"
@@ -584,6 +586,18 @@ steps:
     tools: [go]
     run: |
       cd alliag/sdk-go
+      test -z "$(gofmt -l .)"
+      go vet ./...
+      go test -count=1 ./...
+
+  - name: alliag-lifecycle
+    scope: [alliag-lifecycle]
+    tools: [go]
+    services: [nats-test]
+    env:
+      TEST_NATS_URL: "nats://nats-test:4222"
+    run: |
+      cd alliag/lifecycle
       test -z "$(gofmt -l .)"
       go vet ./...
       go test -count=1 ./...
