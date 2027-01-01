@@ -168,12 +168,18 @@ func TestWhatIsQueuedReachesAlliagOnce(t *testing.T) {
 	_ = js.DeleteStream(t.Context(), Stream)
 	fake, got := lifecycle(t, http.StatusAccepted)
 	fake.cfg.JS = js
-	l, err := New(t.Context(), fake.cfg)
+	l, err := New(fake.cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := l.SignedUp(t.Context(), Person{ID: "p1", Email: "ada@example.com", Name: "Ada"}); err != nil {
-		t.Fatal(err)
+	l.Run(t.Context(), nc)
+	joined := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
+	ada := Person{ID: "p1", Email: "ada@example.com", Name: "Ada", Joined: joined}
+	for tries := 0; l.SignedUp(t.Context(), ada) != nil; tries++ {
+		if tries == 50 {
+			t.Fatal("the queue is never declared")
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 	for range 2 {
 		if err := l.Delivery(t.Context(), delivery(lungor.EventSubscriptionActivated, "local-1", "")); err != nil {
@@ -186,7 +192,6 @@ func TestWhatIsQueuedReachesAlliagOnce(t *testing.T) {
 	if err := l.Left(t.Context(), "p2"); err != nil {
 		t.Fatal(err)
 	}
-	l.Run(t.Context(), nc)
 
 	want := map[string]bool{"POST /v1/events/account.signed_up": true, "POST /v1/events/subscription.activated": true, "DELETE /v1/people/p2": true}
 	deadline := time.After(20 * time.Second)
@@ -195,6 +200,9 @@ func TestWhatIsQueuedReachesAlliagOnce(t *testing.T) {
 		case s := <-got:
 			if !want[s.route] {
 				t.Fatalf("unexpected or repeated %+v", s)
+			}
+			if at := s.body["occurred_at"]; s.route == "POST /v1/events/account.signed_up" && at != joined.Format(time.RFC3339) {
+				t.Errorf("signed up on %v", at)
 			}
 			delete(want, s.route)
 		case <-deadline:

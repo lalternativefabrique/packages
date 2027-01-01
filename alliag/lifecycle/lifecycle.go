@@ -31,6 +31,8 @@ type Person struct {
 	ID    string `json:"id"`
 	Email string `json:"email,omitempty"`
 	Name  string `json:"name,omitempty"`
+	// Joined is when they opened their account, now when it is unset.
+	Joined time.Time `json:"-"`
 }
 
 // PersonOf finds who stands behind the id Lungor bills, ErrNobody when no one
@@ -56,15 +58,13 @@ type Config struct {
 
 type Lifecycle struct{ cfg Config }
 
-// New declares the queue.
-func New(ctx context.Context, cfg Config) (*Lifecycle, error) {
+// New fails on a wrong Config alone: the queue is declared by Run, which tries
+// until the server answers, and nothing can be queued before.
+func New(cfg Config) (*Lifecycle, error) {
 	if cfg.Client == nil || cfg.JS == nil {
 		return nil, errors.New("alliag: lifecycle needs a Client and a JetStream")
 	}
 	c := streamConfig()
-	if _, err := cfg.JS.CreateOrUpdateStream(ctx, c); err != nil {
-		return nil, fmt.Errorf("alliag: declare %s: %w", Stream, err)
-	}
 	cfg.Consumer.StreamName, cfg.Consumer.StreamSubjects = c.Name, c.Subjects
 	cfg.Consumer.StreamStorage, cfg.Consumer.StreamRetention = c.Storage, c.Retention
 	cfg.Consumer.BackOff = []time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour, 12 * time.Hour}
@@ -86,7 +86,11 @@ type signUp struct {
 // SignedUp queues a new person. Telling the same person again fills the email
 // and the name Alliag misses, without counting a second sign-up.
 func (l *Lifecycle) SignedUp(ctx context.Context, p Person) error {
-	return l.put(ctx, subjectSignUp, "", signUp{Person: p, At: time.Now().UTC()})
+	at := p.Joined
+	if at.IsZero() {
+		at = time.Now()
+	}
+	return l.put(ctx, subjectSignUp, "", signUp{Person: p, At: at.UTC()})
 }
 
 type departure struct {
