@@ -16,6 +16,15 @@ Standalone SDKs and shared packages for the Skalpai platform.
 JS packages form a single pnpm workspace (`pnpm-workspace.yaml`). `sdk-react`
 depends on `sdk-feedback-widget` via `workspace:*`.
 
+## alliag/
+
+Tell Alliag what happens in a person's life with an app, from its server: sign-up, purchase, subscription, erasure. Both speak to `api.alliag.fr` with the app's secret key.
+
+| Package | Description |
+| --- | --- |
+| `sdk` | Node, Bun and Deno (`@lalternative/alliag-sdk`) |
+| `sdk-go` | `go get github.com/lalternative/packages/alliag/sdk-go` |
+
 ## pages
 
 `@lalternative/pages`: pages composed of blocks and saved as JSON in the json-render format. The block catalog, the data blocks (figure, bars, evolution, table, lanes, list), the person blocks (introduction, key figures, timeline, cards), the editorial blocks (article opening, text, quote, picture, sidebar, article list), the picker that shows each block as it will render, and the page view. A data block names a query and never holds data; the other blocks hold what the person wrote. `pnpm --filter @lalternative/pages playground` shows it.

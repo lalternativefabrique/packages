@@ -3,6 +3,7 @@ packages:
   - "lalter/*"
   - "lungor/*"
   - "nakoda/*"
+  - "alliag/*"
   - "vvaves/*"
   - "auth"
   - "keys"
