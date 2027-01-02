@@ -53,9 +53,16 @@ var (
 	ErrUnknownTeam       = errors.New("the organization has no such team")
 	ErrTeamNamedTwice    = errors.New("an invitation names a team once")
 	ErrInvalidPersonName = errors.New("a person's name is at most 120 characters")
-	ErrInvitationGone    = errors.New("the invitation was accepted, revoked or has expired")
-	ErrInvalid           = errors.New("invalid request")
-	ErrInvalidName       = errors.New("an organization's name is 1 to 80 characters")
+	// ErrPersonalAccount refuses a personal account in an organization.
+	ErrPersonalAccount = errors.New("the organization takes business accounts only")
+	// ErrAddressPersonal refuses to open a business account at the address of a
+	// personal one.
+	ErrAddressPersonal = errors.New("the address already has a personal account")
+	ErrAccountClosed   = errors.New("the business account at this address is closed")
+	ErrInvalidAddress  = errors.New("invalid email")
+	ErrInvitationGone  = errors.New("the invitation was accepted, revoked or has expired")
+	ErrInvalid         = errors.New("invalid request")
+	ErrInvalidName     = errors.New("an organization's name is 1 to 80 characters")
 	// ErrUnavailable is urbangate not answering: the caller retries, and never
 	// reads it as a refusal.
 	ErrUnavailable = errors.New("organizations unavailable")
