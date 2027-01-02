@@ -1707,10 +1707,41 @@ test("a sign-up under an owned domain hands its claim to the core's identifier c
   assert.ok(calls.some((c) => c.key === "GET /api/v1/machine/identifiers/ana?claim=t%2B1"));
 });
 
+test("the core's identifier check is told who is signing up", async () => {
+  for (const [visitorIp, want] of [
+    [undefined, "198.51.100.7"],
+    [() => "203.0.113.4", "203.0.113.4"],
+    [() => undefined, null],
+  ] as const) {
+    const { fetchImpl } = ownedStub();
+    let told: string | null | undefined;
+    const res = await authWith(
+      (async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).includes("/machine/identifiers/"))
+          told = new Headers(init?.headers).get("x-forwarded-for");
+        return fetchImpl(input, init);
+      }) as typeof fetch,
+      { ownedDomains: ["messag.eco"], ...(visitorIp ? { visitorIp } : {}) },
+    ).handler(
+      new Request("https://tornad.dev/api/auth/sign-up/email", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": "192.0.2.1, 198.51.100.7",
+        },
+        body: JSON.stringify({ email: "ana@messag.eco", password: "pw" }),
+      }),
+    );
+    assert.equal(res.status, 200);
+    assert.equal(told, want);
+  }
+});
+
 test("the core refuses the identifier before anything is created", async () => {
   for (const [status, body, code] of [
     [409, { error: "taken" }, "already_registered"],
     [400, { error: "reserved" }, "identifier_refused"],
+    [429, { error: "rate_limited" }, "rate_limited"],
     [500, {}, "unavailable"],
   ] as const) {
     const { fetchImpl, calls } = ownedStub({

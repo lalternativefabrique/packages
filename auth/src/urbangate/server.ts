@@ -102,7 +102,8 @@ export interface UrbangateAuthConfig {
    */
   ownedDomains?: Array<string>;
   /**
-   * The visitor's address, for urbangate's bot shield. Defaults to the last
+   * The visitor's address, for urbangate's bot shield and the core's
+   * identifier check. Defaults to the last
    * X-Forwarded-For entry, the one the gateway in front of this server
    * appended.
    */
@@ -888,18 +889,27 @@ export function createUrbangateAuth(
   // The core owns the identifier under a domain the product provides: it
   // holds the members and the reserved names, and answers before Kratos so
   // no identity is created for an address the product would then refuse.
-  async function identifierFree(local: string, claim: string): Promise<Response | null> {
+  async function identifierFree(
+    request: Request,
+    local: string,
+    claim: string,
+  ): Promise<Response | null> {
     const query = claim ? `?claim=${encodeURIComponent(claim)}` : "";
     const url = `${config.coreUrl!.replace(/\/$/, "")}/api/v1/machine/identifiers/${encodeURIComponent(local)}${query}`;
     let res: Response;
     try {
-      res = await (config.fetch ?? fetch)(url, { signal: AbortSignal.timeout(5000) });
+      const ip = (config.visitorIp ?? lastForwardedFor)(request);
+      res = await (config.fetch ?? fetch)(url, {
+        headers: ip ? { "x-forwarded-for": ip } : {},
+        signal: AbortSignal.timeout(5000),
+      });
     } catch {
       return failure("unavailable", 503);
     }
     if (res.status === 204 || res.status === 200) return null;
     const reason = ((await res.json().catch(() => ({}))) as { error?: string }).error;
     if (res.status === 409) return failure("already_registered", 409);
+    if (res.status === 429) return failure("rate_limited", 429);
     if (res.status === 400) return failure("identifier_refused", 400, reason);
     return failure("unavailable", 503);
   }
@@ -915,7 +925,7 @@ export function createUrbangateAuth(
     name: string,
     claim: string,
   ): Promise<Response> {
-    const refused = await identifierFree(local, claim);
+    const refused = await identifierFree(request, local, claim);
     if (refused) return refused;
     const created = await provisionIdentity(
       provisioner,
