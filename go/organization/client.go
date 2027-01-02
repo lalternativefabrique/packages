@@ -32,6 +32,8 @@ type Client struct {
 	tokens Tokens
 	http   *http.Client
 	now    func() time.Time
+	// businessOnly is sent with every founding and acceptance.
+	businessOnly bool
 
 	mu    sync.Mutex
 	cache map[string]cached
@@ -54,6 +56,13 @@ func New(baseURL string, tokens Tokens, hc *http.Client) *Client {
 	}
 }
 
+// BusinessOnly makes urbangate refuse a personal account that founds or joins
+// an organization, with ErrPersonalAccount (urbangate ADR 0033).
+func (c *Client) BusinessOnly() *Client {
+	c.businessOnly = true
+	return c
+}
+
 type organizationWire struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
@@ -70,9 +79,14 @@ func (w membershipWire) membership() Membership {
 }
 
 type personWire struct {
-	IdentityID string `json:"identity_id"`
-	Email      string `json:"email"`
-	Name       string `json:"name"`
+	IdentityID   string `json:"identity_id"`
+	Email        string `json:"email"`
+	Name         string `json:"name"`
+	BusinessOnly bool   `json:"business_only,omitempty"`
+}
+
+func (c *Client) person(p Person) personWire {
+	return personWire{IdentityID: p.IdentityID, Email: p.Email, Name: p.Name, BusinessOnly: c.businessOnly}
 }
 
 type memberWire struct {
@@ -125,6 +139,7 @@ var known = []error{
 	ErrAlreadyInOrg, ErrAlreadyMember, ErrLastOwner, ErrInvitationGone, ErrInvalidName,
 	ErrUnknownTeam, ErrTeamNamedTwice, ErrInvalidPersonName,
 	ErrInvalidTeamName, ErrTeamNameTaken, ErrNotInTeamOrg, ErrInvalidTeamRole,
+	ErrPersonalAccount, ErrAddressPersonal, ErrAccountClosed, ErrInvalidAddress,
 	ErrInvalidTeamRoleName, ErrTeamRoleTaken, ErrTeamRoleInUse, ErrUnknownTeamRole,
 }
 
@@ -244,7 +259,7 @@ func (c *Client) Found(ctx context.Context, p Person, name string) (Membership, 
 	if err := c.do(ctx, http.MethodPost, "/organizations/foundings", struct {
 		personWire
 		Organization string `json:"organization,omitempty"`
-	}{personWire{IdentityID: p.IdentityID, Email: p.Email, Name: p.Name}, name}, &w); err != nil {
+	}{c.person(p), name}, &w); err != nil {
 		return Membership{}, err
 	}
 	m := w.membership()
@@ -371,7 +386,7 @@ func (c *Client) Invitation(ctx context.Context, token string) (Invitation, erro
 func (c *Client) Accept(ctx context.Context, token string, p Person) (Membership, error) {
 	var w membershipWire
 	if err := c.do(ctx, http.MethodPost, "/organizations/invitations/"+esc(token)+"/acceptance",
-		personWire{IdentityID: p.IdentityID, Email: p.Email, Name: p.Name}, &w); err != nil {
+		c.person(p), &w); err != nil {
 		return Membership{}, err
 	}
 	m := w.membership()
