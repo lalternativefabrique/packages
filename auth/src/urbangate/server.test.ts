@@ -1076,6 +1076,66 @@ test("coreProxy attaches the person's token when there is a session, in either m
   assert.match(res.headers.getSetCookie().join(";"), /tornad_token=/);
 });
 
+test("coreProxy refuses a write another site makes with the person's session, and lets its own through", async () => {
+  resetProvisioningTokenCache();
+  const { fetchImpl } = await exchangeStub(["tornad:user"]);
+  const proxy = auth(fetchImpl).coreProxy({
+    coreUrl: "http://core:8080",
+    anonymous: "forward",
+  });
+  const write = (headers: Record<string, string>) =>
+    new Request("https://tornad.dev/api/v1/notes", {
+      method: "POST",
+      body: "{}",
+      headers,
+    });
+  const forged = await throughProxy(
+    proxy,
+    write({
+      cookie: "tornad_session=ory_st",
+      "sec-fetch-site": "cross-site",
+      origin: "https://evil.example",
+    }),
+  );
+  assert.equal(forged.res.status, 403);
+  assert.equal(forged.seen.length, 0);
+
+  const own = await throughProxy(
+    proxy,
+    write({ cookie: "tornad_session=ory_st", "sec-fetch-site": "same-origin" }),
+  );
+  assert.equal(own.seen.length, 1);
+
+  const native = await throughProxy(
+    proxy,
+    write({ cookie: "tornad_session=ory_st" }),
+  );
+  assert.equal(native.seen.length, 1);
+
+  const visitor = await throughProxy(
+    proxy,
+    write({ "sec-fetch-site": "cross-site", origin: "https://pay.example" }),
+  );
+  assert.equal(visitor.seen.length, 1);
+});
+
+test("the auth routes refuse a write another site makes", async () => {
+  const a = auth(async () => new Response("{}", { status: 500 }));
+  const forged = new Request("https://tornad.dev/api/auth/sign-out", {
+    method: "POST",
+    body: "{}",
+    headers: {
+      "content-type": "application/json",
+      cookie: "tornad_session=ory_st",
+      "sec-fetch-site": "same-site",
+      origin: "https://files.tornad.dev",
+    },
+  });
+  const res = await a.handler(forged);
+  assert.equal(res.status, 403);
+  assert.deepEqual(res.headers.getSetCookie(), []);
+});
+
 test("coreProxy still turns a signed-in non-admin away from an admin-only core", async () => {
   resetProvisioningTokenCache();
   const { fetchImpl } = await exchangeStub(["tornad:user"]);
