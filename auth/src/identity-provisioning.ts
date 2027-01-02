@@ -301,16 +301,16 @@ export async function readRecoveryEmail(
 
 export type RecoveryEmailOutcome =
   | { status: "sent" }
-  | { status: "rejected"; reason: "invalid_email" | "same_as_account" | "role" }
+  | { status: "rejected"; reason: "invalid_email" | "same_as_account" | "role" | "session" }
   | { status: "unavailable" }
 
 /**
- * Writes the recovery address of an identity the product enrols; urbangate
- * mails the verification code itself.
+ * Writes the recovery address of an identity the product enrols, on the
+ * person's own session; urbangate mails the verification code itself.
  */
 export async function updateRecoveryEmail(
   config: IdentityProvisioningConfig,
-  request: { identityId: string; email: string },
+  request: { identityId: string; email: string; sessionToken: string },
   fetchImpl: typeof fetch = fetch,
 ): Promise<RecoveryEmailOutcome> {
   const answer = await machineCall(
@@ -320,6 +320,7 @@ export async function updateRecoveryEmail(
     {
       identity_id: request.identityId,
       recovery_email: request.email.trim().toLowerCase(),
+      session_token: request.sessionToken,
     },
     fetchImpl,
   )
@@ -330,7 +331,8 @@ export async function updateRecoveryEmail(
     return { status: "rejected", reason: "invalid_email" }
   if (answer.status === 422 && error === "same_as_account")
     return { status: "rejected", reason: "same_as_account" }
-  if (answer.status === 403) return { status: "rejected", reason: "role" }
+  if (answer.status === 403)
+    return { status: "rejected", reason: error === "session" ? "session" : "role" }
   return { status: "unavailable" }
 }
 

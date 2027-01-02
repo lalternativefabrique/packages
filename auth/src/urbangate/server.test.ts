@@ -840,7 +840,11 @@ test("setting a recovery email re-proves the password and lets urbangate write a
   assert.equal(res.status, 200);
   assert.match(res.headers.get("set-cookie") ?? "", /tornad_flow=recoveryemail%3Asent;/);
   const write = calls.find((c) => c.key === "PUT /api/machine/recovery-emails");
-  assert.deepEqual(write?.body, { identity_id: "8f3a", recovery_email: "ana@gmail.example" });
+  assert.deepEqual(write?.body, {
+    identity_id: "8f3a",
+    recovery_email: "ana@gmail.example",
+    session_token: "ory_st",
+  });
   assert.ok(!calls.some((c) => c.key.includes("/self-service/verification")));
   assert.ok(!calls.some((c) => c.key.includes("/self-service/settings")));
 });
@@ -850,6 +854,7 @@ test("urbangate's refusals of a recovery email map to stable codes", async () =>
     [422, { error: "email" }, 422, "invalid_email"],
     [422, { error: "same_as_account" }, 400, "same_as_account"],
     [403, { error: "role" }, 400, "role"],
+    [403, { error: "session" }, 403, "reauth_required"],
     [404, { error: "not_found" }, 503, "unavailable"],
     [503, { error: "unavailable" }, 503, "unavailable"],
   ];

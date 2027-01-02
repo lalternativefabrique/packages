@@ -1471,10 +1471,12 @@ export function createUrbangateAuth(
     await reprove(signed, password);
     const saved = await updateRecoveryEmail(
       provisioner,
-      { identityId: signed.identity.id, email },
+      { identityId: signed.identity.id, email, sessionToken: signed.token },
       config.fetch,
     );
     if (saved.status === "unavailable") return failure("unavailable", 503);
+    if (saved.status === "rejected" && saved.reason === "session")
+      return failure("reauth_required", 403);
     if (saved.status === "rejected" && saved.reason === "role")
       return json(400, {
         error: {
