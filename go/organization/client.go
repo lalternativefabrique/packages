@@ -139,7 +139,7 @@ var known = []error{
 	ErrAlreadyInOrg, ErrAlreadyMember, ErrLastOwner, ErrInvitationGone, ErrInvalidName,
 	ErrUnknownTeam, ErrTeamNamedTwice, ErrInvalidPersonName,
 	ErrInvalidTeamName, ErrTeamNameTaken, ErrNotInTeamOrg, ErrInvalidTeamRole,
-	ErrPersonalAccount, ErrAddressPersonal, ErrAccountClosed, ErrInvalidAddress,
+	ErrPersonalAccount, ErrAddressPersonal, ErrAccountClosed, ErrErased, ErrInvalidAddress,
 	ErrInvalidTeamRoleName, ErrTeamRoleTaken, ErrTeamRoleInUse, ErrUnknownTeamRole,
 }
 

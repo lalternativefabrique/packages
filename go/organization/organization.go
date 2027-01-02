@@ -59,10 +59,12 @@ var (
 	// personal one.
 	ErrAddressPersonal = errors.New("the address already has a personal account")
 	ErrAccountClosed   = errors.New("the business account at this address is closed")
-	ErrInvalidAddress  = errors.New("invalid email")
-	ErrInvitationGone  = errors.New("the invitation was accepted, revoked or has expired")
-	ErrInvalid         = errors.New("invalid request")
-	ErrInvalidName     = errors.New("an organization's name is 1 to 80 characters")
+	// ErrErased is a business account whose sign-in exists no more.
+	ErrErased         = errors.New("the business account was erased")
+	ErrInvalidAddress = errors.New("invalid email")
+	ErrInvitationGone = errors.New("the invitation was accepted, revoked or has expired")
+	ErrInvalid        = errors.New("invalid request")
+	ErrInvalidName    = errors.New("an organization's name is 1 to 80 characters")
 	// ErrUnavailable is urbangate not answering: the caller retries, and never
 	// reads it as a refusal.
 	ErrUnavailable = errors.New("organizations unavailable")
