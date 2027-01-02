@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { AddLine, Photo, RemoveLine } from "../edit";
 import { Text, useEditing } from "../text";
 
 export interface TimelineStep {
@@ -11,18 +12,22 @@ export interface TimelineStep {
 
 export function TimelineSteps({ items }: { items: TimelineStep[] }) {
   return (
-    <ol className="lp-timeline">
-      {items.map((item, i) => (
-        <li key={i}>
-          <Text as="span" className="lp-when" path={["items", i, "period"]} value={item.period} />
-          <div>
-            <Text as="h3" path={["items", i, "title"]} value={item.title} />
-            <Text className="lp-place" path={["items", i, "place"]} value={item.place} />
-            <Text path={["items", i, "text"]} value={item.text} />
-          </div>
-        </li>
-      ))}
-    </ol>
+    <>
+      <ol className="lp-timeline">
+        {items.map((item, i) => (
+          <li key={i}>
+            <Text as="span" className="lp-when" path={["items", i, "period"]} value={item.period} />
+            <div>
+              <Text as="h3" path={["items", i, "title"]} value={item.title} />
+              <Text className="lp-place" path={["items", i, "place"]} value={item.place} />
+              <Text path={["items", i, "text"]} value={item.text} />
+            </div>
+            <RemoveLine path={["items", i]} count={items.length} label="Supprimer l’étape" />
+          </li>
+        ))}
+      </ol>
+      <AddLine path={["items"]} items={items} blank={{ period: "", title: "" }} label="Ajouter une étape" />
+    </>
   );
 }
 
@@ -46,7 +51,7 @@ export function PictureFigure({ photo, caption, credit, empty }: { photo?: { url
   const editing = useEditing();
   return (
     <figure className="lp-picture">
-      {photo ? <img src={photo.url} alt={photo.alt} loading="lazy" /> : empty}
+      {photo || !empty ? <Photo photo={photo} path={["photo"]} /> : empty}
       {(editing || caption || credit) && (
         <figcaption>
           <Text path={["caption"]} value={caption} />
@@ -70,10 +75,14 @@ export function SidebarBox({ title, text, points = [] }: { title?: string; text?
       {points.length > 0 && (
         <ul>
           {points.map((point, i) => (
-            <Text key={i} as="li" path={["points", i]} value={point} />
+            <li key={i}>
+              <Text as="span" path={["points", i]} value={point} />
+              <RemoveLine path={["points", i]} count={points.length} label="Supprimer le point" />
+            </li>
           ))}
         </ul>
       )}
+      <AddLine path={["points"]} items={points} blank="" label="Ajouter un point" />
     </aside>
   );
 }

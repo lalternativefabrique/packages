@@ -72,3 +72,70 @@ export function addBlock(page: PageDocument, id: string, block: Omit<PageElement
     },
   };
 }
+
+type Props = Record<string, unknown>;
+type TypeIn<S extends PageSpec> = S["elements"][string]["type"];
+
+export interface PlacedBlock<T extends string = string> {
+  id: string;
+  type: T;
+  props: Props;
+}
+
+const orderOf = ({ root, elements }: PageSpec) => elements[root]?.children ?? [];
+
+const spliced = (order: string[], at: number, gone: number, ...added: string[]) => [...order.slice(0, at), ...added, ...order.slice(at + gone)];
+
+const inOrder = <S extends PageSpec>(spec: S, children: string[]): S => ({
+  ...spec,
+  elements: { ...spec.elements, [spec.root]: { ...spec.elements[spec.root], children } },
+});
+
+/** The blocks of a page, in reading order. */
+export const blocksOf = <S extends PageSpec>(spec: S): PlacedBlock<TypeIn<S>>[] =>
+  orderOf(spec).flatMap((id) => {
+    const element = spec.elements[id];
+    return element ? [{ id, type: element.type, props: element.props }] : [];
+  });
+
+export function insertBlock<S extends PageSpec>(spec: S, at: number, id: string, type: TypeIn<S>, props: Props): S {
+  if (spec.elements[id]) throw new Error(`page already holds a block "${id}"`);
+  const next = inOrder(spec, spliced(orderOf(spec), at, 0, id));
+  return { ...next, elements: { ...next.elements, [id]: { type, props, children: [] } } };
+}
+
+export function removeBlock<S extends PageSpec>(spec: S, id: string): S {
+  const { [id]: _, ...elements } = spec.elements;
+  return inOrder({ ...spec, elements }, orderOf(spec).filter((c) => c !== id));
+}
+
+export function moveBlock<S extends PageSpec>(spec: S, id: string, by: -1 | 1): S {
+  const order = orderOf(spec);
+  const from = order.indexOf(id);
+  const to = from + by;
+  if (from < 0 || to < 0 || to >= order.length) return spec;
+  return inOrder(spec, spliced(spliced(order, from, 1), to, 0, id));
+}
+
+export const setBlock = <S extends PageSpec>(spec: S, id: string, props: Props): S => ({
+  ...spec,
+  elements: { ...spec.elements, [id]: { ...spec.elements[id], props } },
+});
+
+export type Path = (string | number)[];
+
+/** The props with the value at path changed; undefined takes out the field, or the item of a list. */
+export const writeAt = (props: Props, path: Path, value: unknown): Props => within(props, path, value) as Props;
+
+/** The props with the text at path changed; an optional text left empty is taken out. */
+export const writeText = (props: Props, path: Path, text: string, optional = false): Props => writeAt(props, path, text || !optional ? text : undefined);
+
+function within(holder: unknown, [key, ...rest]: Path, value: unknown): unknown {
+  if (Array.isArray(holder)) {
+    const next = rest.length > 0 ? within(holder[Number(key)], rest, value) : value;
+    return holder.flatMap((item, i) => (i !== key ? [item] : next === undefined ? [] : [next]));
+  }
+  const { [key]: old, ...others } = (holder ?? {}) as Props;
+  const next = rest.length > 0 ? within(old, rest, value) : value;
+  return next === undefined ? others : { ...(holder as Props), [key]: next };
+}
