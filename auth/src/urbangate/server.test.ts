@@ -840,7 +840,11 @@ test("setting a recovery email re-proves the password and lets urbangate write a
   assert.equal(res.status, 200);
   assert.match(res.headers.get("set-cookie") ?? "", /tornad_flow=recoveryemail%3Asent;/);
   const write = calls.find((c) => c.key === "PUT /api/machine/recovery-emails");
-  assert.deepEqual(write?.body, { identity_id: "8f3a", recovery_email: "ana@gmail.example" });
+  assert.deepEqual(write?.body, {
+    identity_id: "8f3a",
+    recovery_email: "ana@gmail.example",
+    session_token: "ory_st",
+  });
   assert.ok(!calls.some((c) => c.key.includes("/self-service/verification")));
   assert.ok(!calls.some((c) => c.key.includes("/self-service/settings")));
 });
@@ -850,6 +854,7 @@ test("urbangate's refusals of a recovery email map to stable codes", async () =>
     [422, { error: "email" }, 422, "invalid_email"],
     [422, { error: "same_as_account" }, 400, "same_as_account"],
     [403, { error: "role" }, 400, "role"],
+    [403, { error: "session" }, 403, "reauth_required"],
     [404, { error: "not_found" }, 503, "unavailable"],
     [503, { error: "unavailable" }, 503, "unavailable"],
   ];
@@ -1074,6 +1079,66 @@ test("coreProxy attaches the person's token when there is a session, in either m
   );
   assert.equal(seen[0].get("authorization"), `Bearer ${fresh}`);
   assert.match(res.headers.getSetCookie().join(";"), /tornad_token=/);
+});
+
+test("coreProxy refuses a write another site makes with the person's session, and lets its own through", async () => {
+  resetProvisioningTokenCache();
+  const { fetchImpl } = await exchangeStub(["tornad:user"]);
+  const proxy = auth(fetchImpl).coreProxy({
+    coreUrl: "http://core:8080",
+    anonymous: "forward",
+  });
+  const write = (headers: Record<string, string>) =>
+    new Request("https://tornad.dev/api/v1/notes", {
+      method: "POST",
+      body: "{}",
+      headers,
+    });
+  const forged = await throughProxy(
+    proxy,
+    write({
+      cookie: "tornad_session=ory_st",
+      "sec-fetch-site": "cross-site",
+      origin: "https://evil.example",
+    }),
+  );
+  assert.equal(forged.res.status, 403);
+  assert.equal(forged.seen.length, 0);
+
+  const own = await throughProxy(
+    proxy,
+    write({ cookie: "tornad_session=ory_st", "sec-fetch-site": "same-origin" }),
+  );
+  assert.equal(own.seen.length, 1);
+
+  const native = await throughProxy(
+    proxy,
+    write({ cookie: "tornad_session=ory_st" }),
+  );
+  assert.equal(native.seen.length, 1);
+
+  const visitor = await throughProxy(
+    proxy,
+    write({ "sec-fetch-site": "cross-site", origin: "https://pay.example" }),
+  );
+  assert.equal(visitor.seen.length, 1);
+});
+
+test("the auth routes refuse a write another site makes", async () => {
+  const a = auth(async () => new Response("{}", { status: 500 }));
+  const forged = new Request("https://tornad.dev/api/auth/sign-out", {
+    method: "POST",
+    body: "{}",
+    headers: {
+      "content-type": "application/json",
+      cookie: "tornad_session=ory_st",
+      "sec-fetch-site": "same-site",
+      origin: "https://files.tornad.dev",
+    },
+  });
+  const res = await a.handler(forged);
+  assert.equal(res.status, 403);
+  assert.deepEqual(res.headers.getSetCookie(), []);
 });
 
 test("coreProxy still turns a signed-in non-admin away from an admin-only core", async () => {
@@ -1707,10 +1772,41 @@ test("a sign-up under an owned domain hands its claim to the core's identifier c
   assert.ok(calls.some((c) => c.key === "GET /api/v1/machine/identifiers/ana?claim=t%2B1"));
 });
 
+test("the core's identifier check is told who is signing up", async () => {
+  for (const [visitorIp, want] of [
+    [undefined, "198.51.100.7"],
+    [() => "203.0.113.4", "203.0.113.4"],
+    [() => undefined, null],
+  ] as const) {
+    const { fetchImpl } = ownedStub();
+    let told: string | null | undefined;
+    const res = await authWith(
+      (async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).includes("/machine/identifiers/"))
+          told = new Headers(init?.headers).get("x-forwarded-for");
+        return fetchImpl(input, init);
+      }) as typeof fetch,
+      { ownedDomains: ["messag.eco"], ...(visitorIp ? { visitorIp } : {}) },
+    ).handler(
+      new Request("https://tornad.dev/api/auth/sign-up/email", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": "192.0.2.1, 198.51.100.7",
+        },
+        body: JSON.stringify({ email: "ana@messag.eco", password: "pw" }),
+      }),
+    );
+    assert.equal(res.status, 200);
+    assert.equal(told, want);
+  }
+});
+
 test("the core refuses the identifier before anything is created", async () => {
   for (const [status, body, code] of [
     [409, { error: "taken" }, "already_registered"],
     [400, { error: "reserved" }, "identifier_refused"],
+    [429, { error: "rate_limited" }, "rate_limited"],
     [500, {}, "unavailable"],
   ] as const) {
     const { fetchImpl, calls } = ownedStub({
@@ -2347,6 +2443,18 @@ test("an address shared by several accounts asks the person to choose, then rese
   assert.equal((await a.handler(post("recovery/choose", { identity_id: "9b4c", password: "x" }))).status, 410);
 });
 
+test("a ticket the product's core obtained sets the password of its account", async () => {
+  resetProvisioningTokenCache();
+  const { fetchImpl, calls } = kratosStub(recoveryByAddress);
+  const res = await auth(fetchImpl).handler(
+    post("recovery/choose", { ticket: "T9", identity_id: "9b4c", password: "a-new-password" }),
+  );
+  assert.equal(res.status, 200);
+  const redeem = calls.find((c) => c.key === "POST /api/machine/recoveries/redeem");
+  assert.deepEqual(redeem?.body, { ticket: "T9", identity_id: "9b4c" });
+  assert.ok(calls.some((c) => c.key === "POST /self-service/settings?flow=S3"));
+});
+
 test("urbangate's refusals of a recovery code map to stable codes", async () => {
   const cases: Array<[string, () => Response, number, string]> = [
     ["POST /api/machine/recoveries/verify", () => Response.json({ error: "invalid_code" }, { status: 422 }), 400, "invalid_code"],
@@ -2435,4 +2543,27 @@ test("a solved challenge is relayed and kept in the product's own cookie", async
   assert.equal(relayed.body.altcha, "abc");
   assert.equal(relayed.headers.get("urbangate-visitor-ip"), "81.2.3.4");
   assert.equal(relayed.headers.get("authorization"), "Bearer machine");
+});
+
+test("the handler reads JSON bodies only", async () => {
+  const sent: string[] = [];
+  const a = auth(async (input) => {
+    sent.push(String(input));
+    return Response.json({}, { status: 500 });
+  });
+  const signIn = (type?: string) => {
+    const request = new Request("https://tornad.dev/api/auth/sign-in/email", {
+      method: "POST",
+      body: JSON.stringify({ email: "a@b.fr", password: "secret" }),
+      ...(type ? { headers: { "content-type": type } } : {}),
+    });
+    if (!type) request.headers.delete("content-type");
+    return a.handler(request);
+  };
+  for (const type of [undefined, "text/plain", "application/x-www-form-urlencoded", "application/jsonp"]) {
+    assert.equal((await signIn(type)).status, 400, type);
+    assert.equal(sent.length, 0, type);
+  }
+  await signIn("Application/JSON; charset=utf-8");
+  assert.ok(sent.length > 0);
 });

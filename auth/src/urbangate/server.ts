@@ -6,6 +6,7 @@ export type {
   AccountDeletionSteps,
 } from "../account-deletion.ts";
 import { forwardHeaders } from "../core-proxy.ts";
+import { forgedWrite } from "./forged-write.ts";
 export { forwardHeaders } from "../core-proxy.ts";
 export { createDevAuth } from "./dev.ts";
 export type { DevAuthConfig } from "./dev.ts";
@@ -71,6 +72,12 @@ export interface UrbangateAuthConfig {
   /** The core as this server reaches it, e.g. http://core:4100; used by `coreFetch` and `coreProxy`. */
   coreUrl?: string;
   /**
+   * Other origins whose pages may write here with the person's cookies, e.g.
+   * a sibling sub-domain of the same product. A browser's write from any
+   * other origin than this server's own is refused.
+   */
+  trustedOrigins?: ReadonlyArray<string>;
+  /**
    * Runs once an identity is created through this product: a password
    * sign-up, or a code sent to an unknown address. `headers` carries the new
    * session, for `coreFetch`; the cookies returned are set on the answer.
@@ -102,7 +109,8 @@ export interface UrbangateAuthConfig {
    */
   ownedDomains?: Array<string>;
   /**
-   * The visitor's address, for urbangate's bot shield. Defaults to the last
+   * The visitor's address, for urbangate's bot shield and the core's
+   * identifier check. Defaults to the last
    * X-Forwarded-For entry, the one the gateway in front of this server
    * appended.
    */
@@ -295,6 +303,11 @@ const BOTGUARD_ROUTES: Record<string, string> = {
   "POST botguard/verify": "verify",
   "GET botguard/widget.js": "widget.js",
 };
+
+function sendsJson(request: Request): boolean {
+  const type = request.headers.get("content-type") ?? "";
+  return type.split(";")[0]?.trim().toLowerCase() === "application/json";
+}
 
 export function lastForwardedFor(request: Request): string | undefined {
   const hops = (request.headers.get("x-forwarded-for") ?? "")
@@ -773,6 +786,7 @@ export function createUrbangateAuth(
   }
 
   async function body(request: Request): Promise<Record<string, unknown>> {
+    if (!sendsJson(request)) return {};
     const raw = (await request.json().catch(() => null)) as Record<
       string,
       unknown
@@ -888,18 +902,27 @@ export function createUrbangateAuth(
   // The core owns the identifier under a domain the product provides: it
   // holds the members and the reserved names, and answers before Kratos so
   // no identity is created for an address the product would then refuse.
-  async function identifierFree(local: string, claim: string): Promise<Response | null> {
+  async function identifierFree(
+    request: Request,
+    local: string,
+    claim: string,
+  ): Promise<Response | null> {
     const query = claim ? `?claim=${encodeURIComponent(claim)}` : "";
     const url = `${config.coreUrl!.replace(/\/$/, "")}/api/v1/machine/identifiers/${encodeURIComponent(local)}${query}`;
     let res: Response;
     try {
-      res = await (config.fetch ?? fetch)(url, { signal: AbortSignal.timeout(5000) });
+      const ip = (config.visitorIp ?? lastForwardedFor)(request);
+      res = await (config.fetch ?? fetch)(url, {
+        headers: ip ? { "x-forwarded-for": ip } : {},
+        signal: AbortSignal.timeout(5000),
+      });
     } catch {
       return failure("unavailable", 503);
     }
     if (res.status === 204 || res.status === 200) return null;
     const reason = ((await res.json().catch(() => ({}))) as { error?: string }).error;
     if (res.status === 409) return failure("already_registered", 409);
+    if (res.status === 429) return failure("rate_limited", 429);
     if (res.status === 400) return failure("identifier_refused", 400, reason);
     return failure("unavailable", 503);
   }
@@ -915,7 +938,7 @@ export function createUrbangateAuth(
     name: string,
     claim: string,
   ): Promise<Response> {
-    const refused = await identifierFree(local, claim);
+    const refused = await identifierFree(request, local, claim);
     if (refused) return refused;
     const created = await provisionIdentity(
       provisioner,
@@ -1192,7 +1215,7 @@ export function createUrbangateAuth(
     const b = await body(request);
     const identityId = str(b, "identity_id");
     const password = typeof b.password === "string" ? b.password : "";
-    const ticket = pendingFlow(request.headers, TICKET_FLOW);
+    const ticket = str(b, "ticket") || pendingFlow(request.headers, TICKET_FLOW);
     if (!ticket) return failure("flow_expired", 410);
     if (!identityId || !password)
       return failure("invalid_input", 400, "identity_id and password are required");
@@ -1448,10 +1471,12 @@ export function createUrbangateAuth(
     await reprove(signed, password);
     const saved = await updateRecoveryEmail(
       provisioner,
-      { identityId: signed.identity.id, email },
+      { identityId: signed.identity.id, email, sessionToken: signed.token },
       config.fetch,
     );
     if (saved.status === "unavailable") return failure("unavailable", 503);
+    if (saved.status === "rejected" && saved.reason === "session")
+      return failure("reauth_required", 403);
     if (saved.status === "rejected" && saved.reason === "role")
       return json(400, {
         error: {
@@ -1869,6 +1894,8 @@ export function createUrbangateAuth(
     const path = new URL(request.url).pathname.replace(/\/$/, "");
     const suffix = path.slice(path.indexOf("/api/auth/") + "/api/auth/".length);
     if (suffix === "sign-in/social") return failure("not_supported", 501);
+    if (forgedWrite(request, config.trustedOrigins))
+      return failure("cross_site_write", 403);
     const relayed = BOTGUARD_ROUTES[`${request.method} ${suffix}`];
     if (relayed) return botguard(request, relayed);
     const route = routes[`${request.method} ${suffix}`];
@@ -1923,6 +1950,8 @@ export function createUrbangateAuth(
           return resolved.rolesUnknown
             ? failure("identity_provider_unavailable", 503)
             : failure("forbidden", 403);
+        } else if (forgedWrite(request, config.trustedOrigins)) {
+          return failure("cross_site_write", 403);
         } else {
           headers.set("authorization", `Bearer ${token.token}`);
         }

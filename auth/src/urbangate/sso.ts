@@ -52,12 +52,16 @@ async function challengeOf(verifier: string): Promise<string> {
   return base64url(new Uint8Array(digest));
 }
 
+// A browser drops tabs and newlines from a Location before resolving it: "/\t/host" is "//host".
+const CONTROL_OR_SPACE = /[\u0000-\u0020\u007f]/;
+
 export function localPath(raw: string | null, fallback: string): string {
   if (
     !raw ||
     !raw.startsWith("/") ||
     raw.startsWith("//") ||
-    raw.includes("\\")
+    raw.includes("\\") ||
+    CONTROL_OR_SPACE.test(raw)
   )
     return fallback;
   return raw;

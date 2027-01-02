@@ -67,6 +67,16 @@ export type UrbangateAuthClient = Omit<
     newPassword: string;
     revokeOtherSessions?: boolean;
   }): Promise<AuthClientResult>;
+  /**
+   * Sets the password of an account with a ticket the product's core obtained
+   * from urbangate, and signs in. The ticket is spent even when the password is
+   * refused: `emailOtp.resetPassword` then takes the next one.
+   */
+  firstPassword(input: {
+    ticket: string;
+    identityId: string;
+    password: string;
+  }): Promise<AuthClientResult>;
   recoveryEmail: {
     get(): Promise<Result<RecoveryEmail>>;
     set(input: { email: string; password: string }): Promise<AuthClientResult>;
@@ -216,6 +226,8 @@ export function createUrbangateAuthClient(
     signOut: () => call("POST", "sign-out"),
     updateUser: (input) => call("POST", "update-user", input),
     changePassword: (input) => call("POST", "change-password", input),
+    firstPassword: ({ identityId, ...input }) =>
+      call("POST", "recovery/choose", { ...input, identity_id: identityId }),
     recoveryEmail: {
       get: () => call<RecoveryEmail>("GET", "recovery-email"),
       set: (input) => call("POST", "recovery-email", input),

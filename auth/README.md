@@ -53,7 +53,8 @@ import { createUrbangateAuthClient } from "@lalternative/auth/urbangate-client"
 export const authClient = createUrbangateAuthClient()   // the prop every form takes
 ```
 
-Routes the handler serves under `/api/auth/`, all JSON:
+Routes the handler serves under `/api/auth/`, all JSON. A body sent without
+`content-type: application/json` is not read:
 
 | Route | Kratos flow |
 |---|---|
@@ -344,7 +345,8 @@ export const auth = createUrbangateAuth({
 1. `GET <coreUrl>/api/v1/machine/identifiers/<local>` on the product's core,
    which holds the members and the reserved names (`go/membership`): 409 is
    `already_registered`, 400 is `identifier_refused` with the core's reason,
-   and nothing has been created.
+   429 is `rate_limited`, and nothing has been created. The visitor's address
+   goes with it as `X-Forwarded-For`, for the core to count by visitor.
 2. `POST /api/machine/identities` at urbangate with `email_verified: true`
    and `exclusive: true`: the identity is provisioned verified, no
    verification flow, no mail. An address already enrolled is
