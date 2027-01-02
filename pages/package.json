@@ -1,7 +1,7 @@
 {
   "name": "@lalternative/pages",
-  "version": "0.1.0",
-  "description": "Pages composed of blocks and saved as JSON in the json-render format: a block catalog, the data blocks, the block picker and the page renderer, styled by CSS variables",
+  "version": "0.2.0",
+  "description": "Pages composed of blocks and saved as JSON in the json-render format: a block catalog, the data blocks, the block picker, the block editor and the page renderer, styled by CSS variables",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -9,6 +9,10 @@
     ".": {
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
+    },
+    "./document": {
+      "import": "./dist/document.js",
+      "types": "./dist/document.d.ts"
     },
     "./styles.css": "./dist/pages.css"
   },

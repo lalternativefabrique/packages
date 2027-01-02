@@ -48,12 +48,19 @@ export interface BlockProps<P = Record<string, unknown>> {
   data?: Dataset;
 }
 
+export interface BlockText {
+  placeholder: string;
+  multiline?: boolean;
+}
+
 export interface BlockDefinition<S extends z.ZodObject = z.ZodObject> {
   family: "data" | "content";
   label: string;
   description: string;
   props: S;
   previewWidth: number;
+  /** What an editor says of each text, by its place in the props without the indexes, such as "items.title". */
+  texts?: Record<string, BlockText>;
   component: ComponentType<BlockProps<z.infer<S>>>;
 }
 

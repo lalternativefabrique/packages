@@ -28,7 +28,7 @@ Tell Alliag what happens in a person's life with an app, from its server: sign-u
 
 ## pages
 
-`@lalternative/pages`: pages composed of blocks and saved as JSON in the json-render format. The block catalog, the data blocks (figure, bars, evolution, table, lanes, list), the person blocks (introduction, key figures, timeline, cards), the editorial blocks (article opening, text, quote, picture, sidebar, article list), the picker that shows each block as it will render, and the page view. A data block names a query and never holds data; the other blocks hold what the person wrote. `pnpm --filter @lalternative/pages playground` shows it.
+`@lalternative/pages`: pages composed of blocks and saved as JSON in the json-render format. The block catalog, the data blocks (figure, bars, evolution, table, lanes, list), the person blocks (introduction, key figures, timeline, cards), the editorial blocks (article opening, text, quote, picture, sidebar, article list), the site blocks (opening, gallery, offers, hours, questions, contact), the picker that shows each block as it will render, the editor that writes a page in place block by block, and the page view. A data block names a query and never holds data; the other blocks hold what the person wrote. `pnpm --filter @lalternative/pages playground` shows it.
 
 ## go/
 

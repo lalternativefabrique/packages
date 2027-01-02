@@ -2,25 +2,60 @@ import type { ReactNode } from "react";
 import { z } from "zod";
 
 import { defineBlock, width, type BlockCatalog } from "../catalog";
+import { AddLine, LinkField, Photo, RemoveLine } from "../edit";
+import { Text, useEditing } from "../text";
 import { PictureFigure, QuoteFigure, SidebarBox, TimelineSteps } from "./inline";
+import { line, link, picture } from "./props";
 
-const line = (max: number) => z.string().min(1).max(max);
-const link = z.string().regex(/^https:\/\/\S+$/).max(2000);
-const picture = z.object({
-  url: z.string().regex(/^(https:\/\/|\/(?!\/))\S+$/).max(2000),
-  alt: z.string().max(250),
-});
 const contentWidth = { width: width.optional() };
-
-type Picture = z.infer<typeof picture>;
-
-const Photo = ({ photo }: { photo: Picture }) => <img src={photo.url} alt={photo.alt} loading="lazy" />;
 
 const Out = ({ href, children }: { href: string; children: ReactNode }) => (
   <a href={href} target="_blank" rel="noopener">
     {children}
   </a>
 );
+
+function LinkedTitle({ index, title, url }: { index: number; title: string; url?: string }) {
+  const editing = useEditing();
+  if (editing || !url) return <Text as="h3" path={["items", index, "title"]} value={title} />;
+  return (
+    <h3>
+      <Out href={url}>{title}</Out>
+    </h3>
+  );
+}
+
+function PersonLinks({ links = [] }: { links?: { label: string; url: string }[] }) {
+  const editing = useEditing();
+  return (
+    <>
+      {links.length > 0 && (
+        <ul className="lp-links">
+          {links.map((l, i) => (
+            <li key={i}>
+              {editing ? <Text as="span" path={["links", i, "label"]} value={l.label} /> : <Out href={l.url}>{l.label}</Out>}
+              <LinkField path={["links", i, "url"]} url={l.url} />
+              <RemoveLine path={["links", i]} count={links.length} label="Supprimer le lien" />
+            </li>
+          ))}
+        </ul>
+      )}
+      <AddLine path={["links"]} items={links} blank={{ label: "", url: "" }} label="Ajouter un lien" />
+    </>
+  );
+}
+
+function Byline({ author, date }: { author?: string; date?: string }) {
+  if (useEditing())
+    return (
+      <div className="lp-byline">
+        <Text path={["author"]} value={author} />
+        <Text path={["date"]} value={date} />
+      </div>
+    );
+  if (!author && !date) return null;
+  return <p className="lp-byline">{[author && `Par ${author}`, date].filter(Boolean).join(", ")}</p>;
+}
 
 const PersonIntro = defineBlock({
   family: "content",
@@ -35,23 +70,21 @@ const PersonIntro = defineBlock({
     links: z.array(z.object({ label: line(40), url: link })).max(6).optional(),
   }),
   previewWidth: 760,
+  texts: {
+    role: { placeholder: "Votre métier" },
+    name: { placeholder: "Votre nom" },
+    text: { placeholder: "Une phrase de présentation", multiline: true },
+    "links.label": { placeholder: "Nom du lien" },
+  },
   component: ({ props }) => (
     <div className="lp-intro" data-photo={props.photo ? true : undefined}>
       <div>
-        <p className="lp-kicker">{props.role}</p>
-        <h1>{props.name}</h1>
-        {props.text && <p className="lp-lead">{props.text}</p>}
-        {props.links && props.links.length > 0 && (
-          <ul className="lp-links">
-            {props.links.map((l) => (
-              <li key={l.url}>
-                <Out href={l.url}>{l.label}</Out>
-              </li>
-            ))}
-          </ul>
-        )}
+        <Text className="lp-kicker" path={["role"]} value={props.role} />
+        <Text as="h1" path={["name"]} value={props.name} />
+        <Text className="lp-lead" path={["text"]} value={props.text} />
+        <PersonLinks links={props.links} />
       </div>
-      {props.photo && <Photo photo={props.photo} />}
+      <Photo photo={props.photo} path={["photo"]} />
     </div>
   ),
 });
@@ -66,9 +99,16 @@ const Timeline = defineBlock({
     items: z.array(z.object({ period: line(40), title: line(120), place: line(120).optional(), text: line(400).optional() })).min(1).max(20),
   }),
   previewWidth: 640,
+  texts: {
+    title: { placeholder: "Titre" },
+    "items.period": { placeholder: "Période" },
+    "items.title": { placeholder: "Étape" },
+    "items.place": { placeholder: "Lieu" },
+    "items.text": { placeholder: "Détail, facultatif", multiline: true },
+  },
   component: ({ props }) => (
     <>
-      <h2>{props.title}</h2>
+      <Text as="h2" path={["title"]} value={props.title} />
       <TimelineSteps items={props.items} />
     </>
   ),
@@ -87,19 +127,26 @@ const Cards = defineBlock({
       .max(12),
   }),
   previewWidth: 760,
+  texts: {
+    title: { placeholder: "Titre" },
+    "items.title": { placeholder: "Titre de la carte" },
+    "items.text": { placeholder: "Texte de la carte", multiline: true },
+  },
   component: ({ props }) => (
     <>
-      <h2>{props.title}</h2>
+      <Text as="h2" path={["title"]} value={props.title} />
       <ul className="lp-cards">
         {props.items.map((item, i) => (
           <li key={i}>
-            {item.photo && <Photo photo={item.photo} />}
-            <h3>{item.url ? <Out href={item.url}>{item.title}</Out> : item.title}</h3>
-            {item.text && <p>{item.text}</p>}
+            <Photo photo={item.photo} path={["items", i, "photo"]} />
+            <LinkedTitle index={i} title={item.title} url={item.url} />
+            <Text path={["items", i, "text"]} value={item.text} />
             {item.tags && item.tags.length > 0 && <p className="lp-tags">{item.tags.join(" · ")}</p>}
+            <RemoveLine path={["items", i]} count={props.items.length} label="Supprimer la carte" />
           </li>
         ))}
       </ul>
+      <AddLine path={["items"]} items={props.items} blank={{ title: "", text: "" }} label="Ajouter une carte" />
     </>
   ),
 });
@@ -110,15 +157,23 @@ const KeyFigures = defineBlock({
   description: "Up to six figures the person gave about themselves or their subject.",
   props: z.object({ ...contentWidth, items: z.array(z.object({ value: line(24), label: line(60) })).min(1).max(6) }),
   previewWidth: 600,
+  texts: {
+    "items.value": { placeholder: "Chiffre" },
+    "items.label": { placeholder: "Ce qu’il mesure" },
+  },
   component: ({ props }) => (
-    <dl className="lp-figures">
-      {props.items.map((item, i) => (
-        <div key={i}>
-          <dt>{item.label}</dt>
-          <dd>{item.value}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <dl className="lp-figures">
+        {props.items.map((item, i) => (
+          <div key={i}>
+            <Text as="dt" path={["items", i, "label"]} value={item.label} />
+            <Text as="dd" path={["items", i, "value"]} value={item.value} />
+            <RemoveLine path={["items", i]} count={props.items.length} label="Supprimer le chiffre" />
+          </div>
+        ))}
+      </dl>
+      <AddLine path={["items"]} items={props.items} blank={{ value: "", label: "" }} label="Ajouter un chiffre" />
+    </>
   ),
 });
 
@@ -136,13 +191,20 @@ const ArticleHeader = defineBlock({
     photo: picture.optional(),
   }),
   previewWidth: 760,
+  texts: {
+    kicker: { placeholder: "Rubrique" },
+    title: { placeholder: "Titre de l’article" },
+    standfirst: { placeholder: "Chapô", multiline: true },
+    author: { placeholder: "Auteur" },
+    date: { placeholder: "Date" },
+  },
   component: ({ props }) => (
     <header className="lp-article">
-      {props.kicker && <p className="lp-kicker">{props.kicker}</p>}
-      <h1>{props.title}</h1>
-      {props.standfirst && <p className="lp-lead">{props.standfirst}</p>}
-      {(props.author || props.date) && <p className="lp-byline">{[props.author && `Par ${props.author}`, props.date].filter(Boolean).join(", ")}</p>}
-      {props.photo && <Photo photo={props.photo} />}
+      <Text className="lp-kicker" path={["kicker"]} value={props.kicker} />
+      <Text as="h1" path={["title"]} value={props.title} />
+      <Text className="lp-lead" path={["standfirst"]} value={props.standfirst} />
+      <Byline author={props.author} date={props.date} />
+      <Photo photo={props.photo} path={["photo"]} />
     </header>
   ),
 });
@@ -153,11 +215,15 @@ const Prose = defineBlock({
   description: "Running text in paragraphs, under an optional heading.",
   props: z.object({ ...contentWidth, title: line(120).optional(), paragraphs: z.array(line(3000)).min(1).max(40) }),
   previewWidth: 600,
+  texts: {
+    title: { placeholder: "Intertitre, facultatif" },
+    paragraphs: { placeholder: "Votre texte", multiline: true },
+  },
   component: ({ props }) => (
     <div className="lp-prose">
-      {props.title && <h2>{props.title}</h2>}
+      <Text as="h2" path={["title"]} value={props.title} />
       {props.paragraphs.map((p, i) => (
-        <p key={i}>{p}</p>
+        <Text key={i} path={["paragraphs", i]} value={p} />
       ))}
     </div>
   ),
@@ -169,6 +235,11 @@ const Quote = defineBlock({
   description: "One sentence set large, word for word, with who said it.",
   props: z.object({ ...contentWidth, text: line(400), author: line(80), role: line(120).optional() }),
   previewWidth: 640,
+  texts: {
+    text: { placeholder: "La citation" },
+    author: { placeholder: "Qui le dit" },
+    role: { placeholder: "Son rôle, facultatif" },
+  },
   component: ({ props }) => <QuoteFigure {...props} />,
 });
 
@@ -178,6 +249,10 @@ const PictureBlock = defineBlock({
   description: "A picture with its caption and credit.",
   props: z.object({ ...contentWidth, photo: picture, caption: line(300).optional(), credit: line(80).optional() }),
   previewWidth: 600,
+  texts: {
+    caption: { placeholder: "Légende, facultative" },
+    credit: { placeholder: "Crédit" },
+  },
   component: ({ props }) => <PictureFigure {...props} />,
 });
 
@@ -187,6 +262,11 @@ const Sidebar = defineBlock({
   description: "A boxed aside: a definition, a method or key points next to the text.",
   props: z.object({ ...contentWidth, title: line(120), text: line(1500).optional(), points: z.array(line(300)).max(10).optional() }),
   previewWidth: 560,
+  texts: {
+    title: { placeholder: "Titre" },
+    text: { placeholder: "Texte, facultatif", multiline: true },
+    points: { placeholder: "Un point" },
+  },
   component: ({ props }) => <SidebarBox {...props} />,
 });
 
@@ -200,20 +280,27 @@ const ArticleList = defineBlock({
     items: z.array(z.object({ title: line(160), text: line(300).optional(), date: line(40).optional(), url: link })).min(1).max(20),
   }),
   previewWidth: 640,
+  texts: {
+    title: { placeholder: "Titre" },
+    "items.title": { placeholder: "Titre de l’article" },
+    "items.date": { placeholder: "Date" },
+    "items.text": { placeholder: "Résumé, facultatif", multiline: true },
+  },
   component: ({ props }) => (
     <>
-      <h2>{props.title}</h2>
+      <Text as="h2" path={["title"]} value={props.title} />
       <ul className="lp-articles">
-        {props.items.map((item) => (
-          <li key={item.url}>
-            <h3>
-              <Out href={item.url}>{item.title}</Out>
-            </h3>
-            {item.date && <span className="lp-when">{item.date}</span>}
-            {item.text && <p>{item.text}</p>}
+        {props.items.map((item, i) => (
+          <li key={i}>
+            <LinkedTitle index={i} title={item.title} url={item.url} />
+            <Text as="span" className="lp-when" path={["items", i, "date"]} value={item.date} />
+            <Text path={["items", i, "text"]} value={item.text} />
+            <LinkField path={["items", i, "url"]} url={item.url} />
+            <RemoveLine path={["items", i]} count={props.items.length} label="Supprimer l’article" />
           </li>
         ))}
       </ul>
+      <AddLine path={["items"]} items={props.items} blank={{ title: "", url: "" }} label="Ajouter un article" />
     </>
   ),
 });
