@@ -72,10 +72,14 @@ export function VerifyEmailForm({
     setResendMessage(undefined)
     setIsResending(true)
     try {
-      await authClient.emailOtp.sendVerificationOtp({
+      const res = await authClient.emailOtp.sendVerificationOtp({
         email,
         type: "email-verification",
       })
+      if (res?.error) {
+        setError(t.resendFailed)
+        return
+      }
       setResendMessage(t.resent)
     } catch (err) {
       setError(err instanceof Error ? err.message : t.resendFailed)
