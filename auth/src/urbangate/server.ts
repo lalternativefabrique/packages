@@ -1208,7 +1208,7 @@ export function createUrbangateAuth(
     const b = await body(request);
     const identityId = str(b, "identity_id");
     const password = typeof b.password === "string" ? b.password : "";
-    const ticket = pendingFlow(request.headers, TICKET_FLOW);
+    const ticket = str(b, "ticket") || pendingFlow(request.headers, TICKET_FLOW);
     if (!ticket) return failure("flow_expired", 410);
     if (!identityId || !password)
       return failure("invalid_input", 400, "identity_id and password are required");
