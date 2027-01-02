@@ -2436,3 +2436,26 @@ test("a solved challenge is relayed and kept in the product's own cookie", async
   assert.equal(relayed.headers.get("urbangate-visitor-ip"), "81.2.3.4");
   assert.equal(relayed.headers.get("authorization"), "Bearer machine");
 });
+
+test("the handler reads JSON bodies only", async () => {
+  const sent: string[] = [];
+  const a = auth(async (input) => {
+    sent.push(String(input));
+    return Response.json({}, { status: 500 });
+  });
+  const signIn = (type?: string) => {
+    const request = new Request("https://tornad.dev/api/auth/sign-in/email", {
+      method: "POST",
+      body: JSON.stringify({ email: "a@b.fr", password: "secret" }),
+      ...(type ? { headers: { "content-type": type } } : {}),
+    });
+    if (!type) request.headers.delete("content-type");
+    return a.handler(request);
+  };
+  for (const type of [undefined, "text/plain", "application/x-www-form-urlencoded", "application/jsonp"]) {
+    assert.equal((await signIn(type)).status, 400, type);
+    assert.equal(sent.length, 0, type);
+  }
+  await signIn("Application/JSON; charset=utf-8");
+  assert.ok(sent.length > 0);
+});
