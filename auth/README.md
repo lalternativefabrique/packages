@@ -53,7 +53,8 @@ import { createUrbangateAuthClient } from "@lalternative/auth/urbangate-client"
 export const authClient = createUrbangateAuthClient()   // the prop every form takes
 ```
 
-Routes the handler serves under `/api/auth/`, all JSON:
+Routes the handler serves under `/api/auth/`, all JSON. A body sent without
+`content-type: application/json` is not read:
 
 | Route | Kratos flow |
 |---|---|

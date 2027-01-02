@@ -297,6 +297,11 @@ const BOTGUARD_ROUTES: Record<string, string> = {
   "GET botguard/widget.js": "widget.js",
 };
 
+function sendsJson(request: Request): boolean {
+  const type = request.headers.get("content-type") ?? "";
+  return type.split(";")[0]?.trim().toLowerCase() === "application/json";
+}
+
 export function lastForwardedFor(request: Request): string | undefined {
   const hops = (request.headers.get("x-forwarded-for") ?? "")
     .split(",")
@@ -774,6 +779,7 @@ export function createUrbangateAuth(
   }
 
   async function body(request: Request): Promise<Record<string, unknown>> {
+    if (!sendsJson(request)) return {};
     const raw = (await request.json().catch(() => null)) as Record<
       string,
       unknown
