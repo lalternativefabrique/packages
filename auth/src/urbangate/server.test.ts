@@ -2347,6 +2347,18 @@ test("an address shared by several accounts asks the person to choose, then rese
   assert.equal((await a.handler(post("recovery/choose", { identity_id: "9b4c", password: "x" }))).status, 410);
 });
 
+test("a ticket the product's core obtained sets the password of its account", async () => {
+  resetProvisioningTokenCache();
+  const { fetchImpl, calls } = kratosStub(recoveryByAddress);
+  const res = await auth(fetchImpl).handler(
+    post("recovery/choose", { ticket: "T9", identity_id: "9b4c", password: "a-new-password" }),
+  );
+  assert.equal(res.status, 200);
+  const redeem = calls.find((c) => c.key === "POST /api/machine/recoveries/redeem");
+  assert.deepEqual(redeem?.body, { ticket: "T9", identity_id: "9b4c" });
+  assert.ok(calls.some((c) => c.key === "POST /self-service/settings?flow=S3"));
+});
+
 test("urbangate's refusals of a recovery code map to stable codes", async () => {
   const cases: Array<[string, () => Response, number, string]> = [
     ["POST /api/machine/recoveries/verify", () => Response.json({ error: "invalid_code" }, { status: 422 }), 400, "invalid_code"],

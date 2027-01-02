@@ -220,6 +220,8 @@ export function createUrbangateNativeClient(
     signOut,
     updateUser: (input) => call("POST", "update-user", input),
     changePassword: (input) => call("POST", "change-password", input),
+    firstPassword: ({ identityId, ...input }) =>
+      call("POST", "recovery/choose", { ...input, identity_id: identityId }),
     recoveryEmail: {
       get: () => call<RecoveryEmail>("GET", "recovery-email"),
       set: (input) => call("POST", "recovery-email", input),
